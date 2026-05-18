@@ -5,11 +5,13 @@ from collections import deque
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.responses import HTMLResponse
 
 from Backend.ML1.anomaly import AnomalyDetector
 from Backend.ML1.compliance import check_compliance
 from Backend.ML1.predictor import BreachPredictor
 from Backend.api.schemas import ComplianceRequest, PredictionRequest, ScenarioRequest
+from Backend.api.temp import html, html2
 from Backend.simulator.generator import WastewaterSimulator
 from Backend.simulator.scenarios import AnomalyManager, SCENARIO_TYPES
 
@@ -27,6 +29,13 @@ alert_history: deque[dict] = deque(maxlen=200)
 
 
 def enrich_reading(payload: dict) -> dict:
+    """
+    Runs a simulator reading through all analysis layers and returns an enriched payload.
+
+    Checks compliance, scores for anomalies, feeds the predictor, and appends to
+    alert history if any issue is detected. This is the central processing step that
+    every data path — REST and WebSocket — passes through before returning to the client.
+    """
     readings = payload["readings"]
     compliance_result = check_compliance(readings)
     anomaly_result = detector.score_with_details(readings)
@@ -62,21 +71,25 @@ def enrich_reading(payload: dict) -> dict:
 
 @router.get("/")
 def root() -> dict[str, str]:
+    """Returns a simple liveness message confirming the backend is running."""
     return {"message": "Aquasense AI backend is running", "status": "ok"}
 
 
 @router.get("/health")
 def health() -> dict[str, str]:
+    """Returns a health check response for load balancers and uptime monitors."""
     return {"status": "ok", "service": "aquasense-ai-backend"}
 
 
 @router.post("/compliance")
 def compliance(payload: ComplianceRequest) -> dict:
+    """Checks a set of sensor readings against consent limits and returns violations and warnings."""
     return check_compliance(payload.readings)
 
 
 @router.post("/predict")
 def predict(payload: PredictionRequest) -> dict:
+    """Feeds a reading into the predictor and returns current breach predictions and risk score."""
     predictor.add_reading(payload.timestamp, payload.readings)
     return {
         "status": "ok",
@@ -88,6 +101,13 @@ def predict(payload: PredictionRequest) -> dict:
 
 @router.post("/analyze")
 def analyze(payload: PredictionRequest) -> dict:
+    """
+    Runs a manually submitted reading through the full analysis pipeline.
+
+    Wraps the input in a synthetic payload so it can pass through enrich_reading
+    in the same way a live simulator reading would. Useful for testing and one-off
+    analysis without needing a running simulator.
+    """
     synthetic_payload = {
         "timestamp": payload.timestamp or datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
         "facility_id": "MANUAL_INPUT",
@@ -98,6 +118,7 @@ def analyze(payload: PredictionRequest) -> dict:
 
 @router.get("/sensors/latest")
 def sensors_latest() -> dict:
+    """Returns the most recent enriched sensor reading, generating one if none exists yet."""
     global latest_reading
     if latest_reading is None:
         latest_reading = enrich_reading(simulator.generate())
@@ -106,11 +127,13 @@ def sensors_latest() -> dict:
 
 @router.get("/alerts")
 def alerts() -> dict:
+    """Returns the alert history, limited to the 200 most recent events."""
     return {"alerts": list(alert_history)}
 
 
 @router.get("/reports/summary")
 def report_summary() -> dict:
+    """Returns a dashboard snapshot: latest reading, alert count, predictor summary, and scenario state."""
     return {
         "latest_reading": latest_reading,
         "alert_count": len(alert_history),
@@ -121,6 +144,13 @@ def report_summary() -> dict:
 
 @router.post("/scenarios/trigger")
 def trigger_scenario(payload: ScenarioRequest) -> dict:
+    """
+    Manually injects an anomaly scenario into the live simulator.
+
+    Valid scenario types are defined in SCENARIO_TYPES. The scenario runs for a
+    randomised duration and then recovers automatically. Returns 400 if the
+    scenario type is not recognised.
+    """
     if payload.scenario_type not in SCENARIO_TYPES:
         raise HTTPException(status_code=400, detail=f"Unknown scenario type: {payload.scenario_type}")
 
@@ -129,7 +159,13 @@ def trigger_scenario(payload: ScenarioRequest) -> dict:
 
 
 @router.websocket("/ws/readings")
-async def websocket_readings(websocket: WebSocket) -> None:
+async def websocket_readings(websocket: WebSocket) -> str | None:
+    """
+    Streams enriched sensor readings to the client every 3 seconds.
+
+    Generates a new simulator reading on each tick, runs it through the full
+    analysis pipeline, and pushes the result as JSON. Closes cleanly on disconnect.
+    """
     global latest_reading
     await websocket.accept()
     try:
@@ -137,5 +173,24 @@ async def websocket_readings(websocket: WebSocket) -> None:
             latest_reading = enrich_reading(simulator.generate())
             await websocket.send_json(latest_reading)
             await asyncio.sleep(3)
-    except WebSocketDisconnect:
+    except WebSocketDisconnect as e:
         return
+    except Exception as e:
+        print("unexpected error")
+        return str(e)
+
+@router.get("/ws_echo")
+async def ws_echo():
+    return HTMLResponse(html)
+
+@router.get("/readings")
+async def get_readings():
+    return HTMLResponse(html2)
+
+@router.websocket("/ws")
+async def websocket_endpoint(websocket: WebSocket):
+    await websocket.accept()
+    while True:
+        data = await websocket.receive_text()
+        await websocket.send_text(f"Message text was: {data}")
+

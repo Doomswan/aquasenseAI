@@ -146,6 +146,13 @@ class AnomalyManager:
         return modified
 
     def _build_scenario_params(self, scenario_type: str) -> dict:
+        """
+        Generate randomised effect parameters for the chosen scenario type.
+
+        Each scenario uses different parameters: sudden_dump uses multipliers and jumps,
+        gradual_leak uses per-tick increments, and sensor_drift picks one parameter
+        and a drift direction and rate.
+        """
         if scenario_type == "sudden_dump":
             return {
                 "cod_multiplier": float(self.rng.uniform(1.8, 2.2)),
@@ -171,6 +178,7 @@ class AnomalyManager:
         }
 
     def _main_intensity(self, progress: float) -> float:
+        """Return the effect intensity for the current tick based on scenario type and progress."""
         if self._active_scenario == "gradual_leak":
             return progress
         if self._active_scenario == "sensor_drift":
@@ -178,6 +186,7 @@ class AnomalyManager:
         return 1.0
 
     def _apply_effects(self, readings: dict, intensity: float, progress: float) -> None:
+        """Dispatch to the correct effect handler for the active scenario type."""
         if self._active_scenario == "sudden_dump":
             self._apply_sudden_dump(readings, intensity)
         elif self._active_scenario == "gradual_leak":
@@ -186,6 +195,7 @@ class AnomalyManager:
             self._apply_sensor_drift(readings, intensity)
 
     def _apply_sudden_dump(self, readings: dict, intensity: float) -> None:
+        """Spike COD, BOD, TSS, and toxicity while dropping pH to simulate an industrial discharge event."""
         params = self._scenario_params
         readings["cod"] *= 1 + ((params["cod_multiplier"] - 1) * intensity)
         readings["bod"] *= 1 + ((params["bod_multiplier"] - 1) * intensity)
@@ -194,6 +204,7 @@ class AnomalyManager:
         readings["toxicity"] += params["toxicity_jump"] * intensity
 
     def _apply_gradual_leak(self, readings: dict, intensity: float) -> None:
+        """Incrementally raise COD, BOD, and TSS while lowering pH to simulate a slow contamination event."""
         params = self._scenario_params
         effective_tick = self._total_duration * intensity
         readings["cod"] += params["cod_per_tick"] * effective_tick
@@ -202,12 +213,14 @@ class AnomalyManager:
         readings["tss"] += params["tss_per_tick"] * effective_tick
 
     def _apply_sensor_drift(self, readings: dict, intensity: float) -> None:
+        """Gradually shift a single parameter in one direction to simulate a drifting or miscalibrated sensor."""
         params = self._scenario_params
         parameter = params["parameter"]
         multiplier = 1 + params["direction"] * params["rate"] * self._total_duration * intensity
         readings[parameter] *= multiplier
 
     def _reset(self) -> None:
+        """Clear all scenario state after a scenario completes its recovery phase."""
         self._active_scenario = None
         self._ticks_elapsed = 0
         self._total_duration = 0
@@ -216,11 +229,13 @@ class AnomalyManager:
 
 
 def _mean_readings(readings: list[dict]) -> dict:
+    """Return the mean value for each parameter across a list of reading dicts."""
     params = readings[0].keys()
     return {param: float(np.mean([reading[param] for reading in readings])) for param in params}
 
 
 def _within_percent(values: dict, baseline: dict, percent: float, excluded: set[str] | None = None) -> bool:
+    """Return True if all values are within the given percentage of their baseline, skipping excluded keys."""
     excluded = excluded or set()
     for param, baseline_value in baseline.items():
         if param in excluded:

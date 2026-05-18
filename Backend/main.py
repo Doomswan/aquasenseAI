@@ -21,4 +21,5 @@ app.include_router(router)
 
 @app.get("/ready")
 def ready() -> dict[str, str]:
+    """Returns a readiness signal once the app has finished startup."""
     return {"status": "ready"}
