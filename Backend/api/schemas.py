@@ -30,3 +30,7 @@ class PredictionRequest(BaseModel):
             "toxicity": 0.12,
         }
     )
+
+
+class ScenarioRequest(BaseModel):
+    scenario_type: str = Field(..., example="sudden_dump")

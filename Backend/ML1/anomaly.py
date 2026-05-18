@@ -16,6 +16,8 @@ import numpy as np
 from sklearn.ensemble import IsolationForest
 from sklearn.preprocessing import StandardScaler
 
+from Backend.simulator.calibration import get_baselines
+
 logger = logging.getLogger(__name__)
 
 FEATURE_ORDER = ["ph", "cod", "bod", "tss", "temperature", "toxicity"]
@@ -29,23 +31,21 @@ READING_ALIASES = {
     "toxicity": ("toxicity", "toxicity_score"),
 }
 
-# Baseline stats calibrated from UCI Water Treatment Plant-style distributions
+CALIBRATED_BASELINES = get_baselines()
 UCI_BASELINES = {
-    "ph": {"mean": 7.8, "std": 0.4},
-    "cod": {"mean": 320, "std": 80},
-    "bod": {"mean": 180, "std": 60},
-    "tss": {"mean": 250, "std": 70},
-    "temperature": {"mean": 20, "std": 3},
-    "toxicity": {"mean": 0.15, "std": 0.08},
+    param: {
+        "mean": CALIBRATED_BASELINES[param]["mean"],
+        "std": CALIBRATED_BASELINES[param]["std"],
+    }
+    for param in FEATURE_ORDER
 }
 
 PLAUSIBLE_RANGES = {
-    "ph": (6.0, 10.0),
-    "cod": (50.0, 800.0),
-    "bod": (20.0, 600.0),
-    "tss": (30.0, 700.0),
-    "temperature": (8.0, 45.0),
-    "toxicity": (0.0, 1.0),
+    param: (
+        float(CALIBRATED_BASELINES[param]["min"]),
+        float(CALIBRATED_BASELINES[param]["max"]),
+    )
+    for param in FEATURE_ORDER
 }
 
 
@@ -196,9 +196,9 @@ class AnomalyDetector:
 
     def score(self, reading: dict) -> float:
         """
-        Return anomaly score in [0, 1], where:
-            0.0 = normal
-            1.0 = highly anomalous
+        Return anomaly score in [0, 100], where:
+            0 = normal
+            100 = highly anomalous
         """
         if not self.is_fitted:
             logger.warning("AnomalyDetector.score() called before fit(). Auto-fitting fallback data.")
@@ -218,7 +218,7 @@ class AnomalyDetector:
         #   strong anomalies         → 0.6+
         anomaly_score = float(np.clip(0.5 - raw_score, 0.0, 1.0))
 
-        return round(anomaly_score, 4)
+        return round(anomaly_score * 100, 2)
 
     def score_with_details(self, reading: dict) -> dict:
         """
@@ -254,10 +254,11 @@ class AnomalyDetector:
 
         driving_feature = max(z_scores, key=lambda key: abs(z_scores[key]))
 
-        is_anomaly = bool(model_prediction == -1 or anomaly_score > 0.6)
+        anomaly_score_100 = anomaly_score * 100
+        is_anomaly = bool(model_prediction == -1 or anomaly_score_100 > 60)
 
         return {
-            "anomaly_score": round(anomaly_score, 4),
+            "anomaly_score": round(anomaly_score_100, 2),
             "is_anomaly": is_anomaly,
             "method": "IsolationForest",
             "model_prediction": model_prediction,
@@ -266,7 +267,7 @@ class AnomalyDetector:
             "reason": self._build_reason(
                 z_scores=z_scores,
                 driving_feature=driving_feature,
-                anomaly_score=anomaly_score,
+                anomaly_score=anomaly_score_100,
             ),
         }
 
@@ -372,7 +373,7 @@ class AnomalyDetector:
         """
         Create a simple explanation for alerts and reports.
         """
-        if anomaly_score <= 0.6:
+        if anomaly_score <= 60:
             return "Sensor pattern appears normal"
 
         z_value = z_scores[driving_feature]

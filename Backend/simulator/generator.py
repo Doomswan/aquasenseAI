@@ -19,12 +19,18 @@ ORGANIC_PARAMETERS = ("cod", "bod", "tss")
 class WastewaterSimulator:
     """Generate realistic time-series wastewater sensor readings."""
 
-    def __init__(self, facility_id: str = "FACILITY_001", seed: int | None = None):
+    def __init__(
+        self,
+        facility_id: str = "FACILITY_001",
+        seed: int | None = None,
+        anomaly_manager=None,
+    ):
         self.facility_id = facility_id
         self.baselines = get_baselines()
         self.correlations = get_correlations()
         self.consent_limits = get_consent_limits()
         self.rng = np.random.default_rng(seed)
+        self.anomaly_manager = anomaly_manager
         self.t = 0
         self.start_time = datetime.now(timezone.utc).replace(microsecond=0)
 
@@ -58,6 +64,9 @@ class WastewaterSimulator:
             readings[param] = value
 
         self._apply_relationships(readings)
+
+        if self.anomaly_manager:
+            readings = self.anomaly_manager.apply(readings)
 
         formatted = {}
         for param, value in readings.items():

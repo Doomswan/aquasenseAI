@@ -3,17 +3,13 @@ Layer 1: Rule-Based Compliance Engine
 Checks sensor readings against consent limits.
 """
 
-CONSENT_LIMITS = {
-    "ph": {"min": 6.0, "max": 10.0, "unit": ""},
-    "cod": {"max": 500, "unit": "mg/L"},
-    "bod": {"max": 350, "unit": "mg/L"},
-    "tss": {"max": 400, "unit": "mg/L"},
-    "temperature": {"max": 43, "unit": "deg C"},
-    "toxicity": {"max": 0.5, "unit": "score"},
-}
+from Backend.simulator.calibration import get_consent_limits
+
+
+CONSENT_LIMITS = get_consent_limits()
 
 WARNING_THRESHOLD = 0.85
-MIN_WARNING_FACTOR = 0.85
+MIN_WARNING_FACTOR = 1.15
 
 READING_ALIASES = {
     "ph": ("ph",),
