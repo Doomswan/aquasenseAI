@@ -1,0 +1,202 @@
+{
+  "metadata": {
+    "source": "UCI Water Treatment Plant Dataset (id=106)",
+    "url": "https://archive.ics.uci.edu/dataset/106/water+treatment+plant",
+    "license": "CC BY 4.0",
+    "rows_used": 472,
+    "rows_total": 527,
+    "stage": "output (-S suffix columns)"
+  },
+  "uci_output_stats": {
+    "ph": {
+      "uci_column": "PH-S",
+      "count": 472,
+      "mean": 7.71,
+      "std": 0.164,
+      "min": 7.0,
+      "max": 8.3,
+      "q25": 7.6,
+      "median": 7.7,
+      "q75": 7.8
+    },
+    "bod": {
+      "uci_column": "DBO-S",
+      "count": 472,
+      "mean": 18.254,
+      "std": 6.41,
+      "min": 3.0,
+      "max": 42.0,
+      "q25": 14.0,
+      "median": 17.0,
+      "q75": 22.0
+    },
+    "cod": {
+      "uci_column": "DQO-S",
+      "count": 472,
+      "mean": 83.093,
+      "std": 28.628,
+      "min": 9.0,
+      "max": 203.0,
+      "q25": 63.0,
+      "median": 82.5,
+      "q75": 99.25
+    },
+    "tss": {
+      "uci_column": "SS-S",
+      "count": 472,
+      "mean": 20.108,
+      "std": 8.174,
+      "min": 6.0,
+      "max": 54.0,
+      "q25": 14.0,
+      "median": 18.5,
+      "q75": 23.0
+    }
+  },
+  "uci_input_stats": {
+    "ph_input": {
+      "mean": 7.814,
+      "std": 0.245,
+      "min": 7.2,
+      "max": 8.7
+    },
+    "bod_input": {
+      "mean": 188.218,
+      "std": 62.693,
+      "min": 31.0,
+      "max": 438.0
+    },
+    "cod_input": {
+      "mean": 406.42,
+      "std": 120.627,
+      "min": 81.0,
+      "max": 941.0
+    },
+    "tss_input": {
+      "mean": 228.242,
+      "std": 137.932,
+      "min": 98.0,
+      "max": 2008.0
+    }
+  },
+  "correlations": {
+    "ph": {
+      "ph": 1.0,
+      "bod": -0.2114,
+      "cod": -0.1826,
+      "tss": -0.2534
+    },
+    "bod": {
+      "ph": -0.2114,
+      "bod": 1.0,
+      "cod": 0.4734,
+      "tss": 0.6877
+    },
+    "cod": {
+      "ph": -0.1826,
+      "bod": 0.4734,
+      "cod": 1.0,
+      "tss": 0.4501
+    },
+    "tss": {
+      "ph": -0.2534,
+      "bod": 0.6877,
+      "cod": 0.4501,
+      "tss": 1.0
+    }
+  },
+  "coefficients_of_variation": {
+    "ph": 0.0213,
+    "bod": 0.3512,
+    "cod": 0.3445,
+    "tss": 0.4065
+  },
+  "simulator_baselines": {
+    "ph": {
+      "mean": 7.8,
+      "std": 0.166,
+      "min": 5.5,
+      "max": 10.5,
+      "cv_from_uci": 0.0213,
+      "uci_output_mean": 7.71,
+      "uci_output_std": 0.164
+    },
+    "cod": {
+      "mean": 320,
+      "std": 110.24,
+      "min": 50,
+      "max": 800,
+      "cv_from_uci": 0.3445,
+      "uci_output_mean": 83.093,
+      "uci_output_std": 28.628
+    },
+    "bod": {
+      "mean": 180,
+      "std": 63.216,
+      "min": 20,
+      "max": 600,
+      "cv_from_uci": 0.3512,
+      "uci_output_mean": 18.254,
+      "uci_output_std": 6.41
+    },
+    "tss": {
+      "mean": 250,
+      "std": 101.625,
+      "min": 30,
+      "max": 700,
+      "cv_from_uci": 0.4065,
+      "uci_output_mean": 20.108,
+      "uci_output_std": 8.174
+    },
+    "temperature": {
+      "mean": 20,
+      "std": 3,
+      "min": 8,
+      "max": 50,
+      "cv_from_uci": 0.15,
+      "uci_output_mean": null,
+      "uci_output_std": null
+    },
+    "toxicity": {
+      "mean": 0.15,
+      "std": 0.08,
+      "min": 0,
+      "max": 1.0,
+      "cv_from_uci": 0.53,
+      "uci_output_mean": null,
+      "uci_output_std": null
+    }
+  },
+  "consent_limits": {
+    "ph": {
+      "min": 6.0,
+      "max": 10.0,
+      "unit": ""
+    },
+    "cod": {
+      "min": null,
+      "max": 500,
+      "unit": "mg/L"
+    },
+    "bod": {
+      "min": null,
+      "max": 350,
+      "unit": "mg/L"
+    },
+    "tss": {
+      "min": null,
+      "max": 400,
+      "unit": "mg/L"
+    },
+    "temperature": {
+      "min": null,
+      "max": 43,
+      "unit": "\u00b0C"
+    },
+    "toxicity": {
+      "min": null,
+      "max": 0.5,
+      "unit": "normalised"
+    }
+  }
+}
