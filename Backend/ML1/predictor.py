@@ -19,7 +19,7 @@ from sklearn.linear_model import LinearRegression
 try:
     from .compliance import CONSENT_LIMITS, WARNING_THRESHOLD, MIN_WARNING_FACTOR
 except ImportError:
-    from .compliance import CONSENT_LIMITS
+    from compliance import CONSENT_LIMITS
 
     WARNING_THRESHOLD = 0.87
     MIN_WARNING_FACTOR = 1.13
@@ -28,6 +28,15 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 PARAMETERS = ["ph", "cod", "bod", "tss", "temperature", "toxicity"]
+
+READING_ALIASES = {
+    "ph": ("ph",),
+    "cod": ("cod", "cod_mg_l"),
+    "bod": ("bod", "bod_mg_l"),
+    "tss": ("tss", "tss_mg_l"),
+    "temperature": ("temperature", "temperature_c"),
+    "toxicity": ("toxicity", "toxicity_score"),
+}
 
 # Minimum slope per minute before we treat a trend as meaningful.
 # This avoids tiny noisy slopes causing fake long-range predictions.
@@ -93,7 +102,7 @@ class BreachPredictor:
         ts = self._parse_timestamp(timestamp)
 
         for param in PARAMETERS:
-            value = readings.get(param)
+            value = self._get_reading_value(readings, param)
 
             if value is None:
                 continue
@@ -516,6 +525,14 @@ class BreachPredictor:
 
         except (TypeError, ValueError):
             return None
+
+    @staticmethod
+    def _get_reading_value(readings: dict, param: str) -> Any:
+        for key in READING_ALIASES.get(param, (param,)):
+            if key in readings:
+                return readings.get(key)
+
+        return None
 
     @staticmethod
     def _parse_timestamp(timestamp: float | str | None) -> float:

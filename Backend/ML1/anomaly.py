@@ -20,6 +20,15 @@ logger = logging.getLogger(__name__)
 
 FEATURE_ORDER = ["ph", "cod", "bod", "tss", "temperature", "toxicity"]
 
+READING_ALIASES = {
+    "ph": ("ph",),
+    "cod": ("cod", "cod_mg_l"),
+    "bod": ("bod", "bod_mg_l"),
+    "tss": ("tss", "tss_mg_l"),
+    "temperature": ("temperature", "temperature_c"),
+    "toxicity": ("toxicity", "toxicity_score"),
+}
+
 # Baseline stats calibrated from UCI Water Treatment Plant-style distributions
 UCI_BASELINES = {
     "ph": {"mean": 7.8, "std": 0.4},
@@ -341,7 +350,15 @@ class AnomalyDetector:
 
         for param in FEATURE_ORDER:
             fallback = UCI_BASELINES[param]["mean"]
-            value = cls._safe_float(reading.get(param), fallback)
+            raw_value = next(
+                (
+                    reading.get(key)
+                    for key in READING_ALIASES.get(param, (param,))
+                    if key in reading
+                ),
+                fallback,
+            )
+            value = cls._safe_float(raw_value, fallback)
             vector.append(value)
 
         return vector

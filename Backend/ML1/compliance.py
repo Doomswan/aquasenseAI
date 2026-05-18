@@ -4,16 +4,45 @@ Checks sensor readings against consent limits.
 """
 
 CONSENT_LIMITS = {
-    "ph":          {"min": 6.0,  "max": 10.0, "unit": ""},
-    "cod":         {"max": 500, "unit": "mg/L"},
-    "bod":         {"max": 350, "unit": "mg/L"},
-    "tss":         {"max": 400, "unit": "mg/L"},
-    "temperature": {"max": 43, "unit": "°C"},
-    "toxicity":    {"max": 0.5, "unit": "score"},
+    "ph": {"min": 6.0, "max": 10.0, "unit": ""},
+    "cod": {"max": 500, "unit": "mg/L"},
+    "bod": {"max": 350, "unit": "mg/L"},
+    "tss": {"max": 400, "unit": "mg/L"},
+    "temperature": {"max": 43, "unit": "deg C"},
+    "toxicity": {"max": 0.5, "unit": "score"},
 }
 
 WARNING_THRESHOLD = 0.87
 MIN_WARNING_FACTOR = 1.13
+
+READING_ALIASES = {
+    "ph": ("ph",),
+    "cod": ("cod", "cod_mg_l"),
+    "bod": ("bod", "bod_mg_l"),
+    "tss": ("tss", "tss_mg_l"),
+    "temperature": ("temperature", "temperature_c"),
+    "toxicity": ("toxicity", "toxicity_score"),
+}
+
+
+def _safe_float(value):
+    try:
+        converted = float(value)
+    except (TypeError, ValueError):
+        return None
+
+    if converted != converted or converted in (float("inf"), float("-inf")):
+        return None
+
+    return converted
+
+
+def _get_reading_value(readings: dict, param: str):
+    for key in READING_ALIASES.get(param, (param,)):
+        if key in readings:
+            return _safe_float(readings.get(key))
+
+    return None
 
 
 def check_compliance(readings: dict) -> dict:
@@ -21,7 +50,7 @@ def check_compliance(readings: dict) -> dict:
     warnings = []
 
     for param, limits in CONSENT_LIMITS.items():
-        value = readings.get(param)
+        value = _get_reading_value(readings, param)
 
         if value is None:
             continue
@@ -30,7 +59,6 @@ def check_compliance(readings: dict) -> dict:
         min_val = limits.get("min")
         unit = limits.get("unit", "")
 
-        # Upper bound checks
         if max_val is not None:
             if value > max_val:
                 violations.append({
@@ -41,7 +69,7 @@ def check_compliance(readings: dict) -> dict:
                     "direction": "above",
                     "severity": "VIOLATION",
                     "overage_pct": round((value - max_val) / max_val * 100, 1),
-                    "message": f"{param.upper()} exceeds maximum consent limit"
+                    "message": f"{param.upper()} exceeds maximum consent limit",
                 })
 
             elif value > max_val * WARNING_THRESHOLD:
@@ -54,10 +82,9 @@ def check_compliance(readings: dict) -> dict:
                     "direction": "above",
                     "severity": "WARNING",
                     "proximity_pct": round(value / max_val * 100, 1),
-                    "message": f"{param.upper()} is approaching maximum consent limit"
+                    "message": f"{param.upper()} is approaching maximum consent limit",
                 })
 
-        # Lower bound checks
         if min_val is not None:
             if value < min_val:
                 violations.append({
@@ -68,7 +95,7 @@ def check_compliance(readings: dict) -> dict:
                     "direction": "below",
                     "severity": "VIOLATION",
                     "underage_pct": round((min_val - value) / min_val * 100, 1),
-                    "message": f"{param.upper()} is below minimum consent limit"
+                    "message": f"{param.upper()} is below minimum consent limit",
                 })
 
             elif value < min_val * MIN_WARNING_FACTOR:
@@ -82,7 +109,7 @@ def check_compliance(readings: dict) -> dict:
                     "severity": "WARNING",
                     "proximity_pct": round(min_val / value * 100, 1),
                     "distance_from_limit": round(value - min_val, 3),
-                    "message": f"{param.upper()} is approaching minimum consent limit"
+                    "message": f"{param.upper()} is approaching minimum consent limit",
                 })
 
     status = "VIOLATION" if violations else "WARNING" if warnings else "COMPLIANT"
@@ -90,5 +117,5 @@ def check_compliance(readings: dict) -> dict:
     return {
         "status": status,
         "violations": violations,
-        "warnings": warnings
+        "warnings": warnings,
     }
