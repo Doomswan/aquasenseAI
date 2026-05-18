@@ -12,8 +12,8 @@ CONSENT_LIMITS = {
     "toxicity": {"max": 0.5, "unit": "score"},
 }
 
-WARNING_THRESHOLD = 0.87
-MIN_WARNING_FACTOR = 1.13
+WARNING_THRESHOLD = 0.85
+MIN_WARNING_FACTOR = 0.85
 
 READING_ALIASES = {
     "ph": ("ph",),
