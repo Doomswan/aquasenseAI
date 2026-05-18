@@ -1,3 +1,5 @@
 joblib>=1.4
 numpy>=1.26
 scikit-learn>=1.4
+fastapi[standard]
+sqlalchemy
