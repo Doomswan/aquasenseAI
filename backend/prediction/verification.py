@@ -12,7 +12,7 @@ import math
 from typing import Any
 
 try:
-    from Backend.ML1.compliance import CONSENT_LIMITS, check_compliance
+    from backend.ML1.compliance import CONSENT_LIMITS, check_compliance
 except ImportError:
     import sys
     from pathlib import Path

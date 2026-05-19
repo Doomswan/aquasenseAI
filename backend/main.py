@@ -11,14 +11,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from Backend.api import models  # noqa: F401 - register ORM models before create_all runs
-from Backend.api.database import Base, engine
-from Backend.api.routes import router
-from Backend.reporting.generator import create_pending_report, generate_report
+from backend.api import models  # noqa: F401 - register ORM models before create_all runs
+from backend.api.database import Base, engine
+from backend.api.routes import router
+from backend.reporting.generator import create_pending_report, generate_report
 
 logger = logging.getLogger(__name__)
 
-_DIST = pathlib.Path(__file__).parent.parent / "Frontend" / "aquasenseAI" / "dist"
+_DIST = pathlib.Path(__file__).parent.parent / "frontend" / "aquasenseAI" / "dist"
 _DAILY_INTERVAL_SECONDS = 24 * 60 * 60
 
 # Create tables for results, analyses, alerts, and reports on startup.
@@ -54,7 +54,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="AquaSense AI Backend",
+    title="AquaSense AI backend",
     description="Wastewater compliance monitoring, simulation, and ML analysis API.",
     version="1.0.0",
     lifespan=lifespan,
@@ -87,4 +87,4 @@ if _DIST.exists():
 
 
 if __name__ == "__main__":
-    uvicorn.run("Backend.main:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("backend.main:app", host="0.0.0.0", port=8000, reload=True)

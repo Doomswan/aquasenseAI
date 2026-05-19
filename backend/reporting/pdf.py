@@ -18,7 +18,7 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from Backend.reporting.schema import ComplianceReport
+from backend.reporting.schema import ComplianceReport
 
 
 DARK_BG = colors.HexColor("#0f172a")

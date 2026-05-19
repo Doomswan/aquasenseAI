@@ -1,11 +1,11 @@
 import unittest
 
-from Backend.ML1.anomaly import AnomalyDetector
-from Backend.ML1.compliance import CONSENT_LIMITS
-from Backend.api.routes import sensors_latest
-from Backend.simulator.calibration import get_consent_limits
-from Backend.simulator.generator import WastewaterSimulator
-from Backend.simulator.scenarios import AnomalyManager
+from backend.ML1.anomaly import AnomalyDetector
+from backend.ML1.compliance import CONSENT_LIMITS
+from backend.api.routes import sensors_latest
+from backend.simulator.calibration import get_consent_limits
+from backend.simulator.generator import WastewaterSimulator
+from backend.simulator.scenarios import AnomalyManager
 
 
 class IntegrationTestCase(unittest.TestCase):

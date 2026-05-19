@@ -1,327 +1,177 @@
-## AquaSense AI 🌊🤖  
-### Real-Time Industrial Wastewater Compliance Monitoring & Prediction Platform
+# AquaSense AI
 
-AquaSense AI is an intelligent wastewater compliance platform designed to help industrial facilities continuously monitor discharge quality, predict regulatory breaches, and automate compliance reporting.
+Real-time industrial wastewater compliance monitoring, breach prediction, and PDF reporting prototype.
 
-Traditional wastewater compliance relies on **manual sampling, spreadsheets, and delayed laboratory reports**, meaning violations are often detected too late—after environmental damage, regulatory penalties, or operational shutdowns have already occurred.
+## Current Status
 
-AquaSense AI transforms compliance from **reactive damage control** into **proactive environmental protection** using real-time IoT monitoring, AI-powered anomaly detection, predictive breach forecasting, and automated regulatory reporting.
+This repo is a working demo build. It can:
 
----
+- simulate wastewater sensor readings for one facility
+- check readings against consent limits
+- detect anomalous multivariate sensor patterns
+- forecast likely breach risk from recent trends
+- stream enriched readings to a React dashboard over WebSockets
+- persist readings, analyses, alerts, and generated report metadata to SQLite
+- generate downloadable PDF compliance reports with all monitored parameters
 
-## Problem
+It is not yet production-ready. The remaining work is listed near the bottom.
 
-Industrial wastewater discharge is regulated under **Section 82 of the Water Industry Act**, requiring strict compliance with pollutant limits such as:
+## Stack
 
-- **pH**
-- **Biochemical Oxygen Demand (BOD)**
-- **Chemical Oxygen Demand (COD)**
-- **Total Suspended Solids (TSS)**
-- **Temperature**
-- **Heavy metals / toxic contaminants**
-
-Current compliance processes suffer from:
-
-- Delayed detection of violations
-- Manual data handling and reporting
-- Lack of predictive warning systems
-- Limited operational visibility
-- High risk of fines and environmental harm
-
----
-
-## Solution Overview
-
-AquaSense AI provides a complete intelligent compliance platform consisting of:
-
-### 1. Real-Time Monitoring Dashboard
-
-Visualises live or simulated wastewater sensor streams:
-
-- pH
-- COD
-- BOD
-- Suspended Solids (TSS)
-- Temperature
-- Conductivity
-- Toxic contaminants
-
-Features:
-
-- Live sensor charts
-- Compliance threshold overlays
-- Instant breach indicators
-- Historical trend analysis
-- Facility health overview
-
----
-
-### 2. AI Compliance Engine
-
-A hybrid **rules + machine learning** engine that:
-
-#### Rule-Based Validation
-
-Checks incoming data against UK wastewater discharge limits.
-
-Example:
-
-```python
-pH must be between 6.0–9.0
-BOD ≤ 50 mg/L
-COD ≤ 250 mg/L
-TSS ≤ 35 mg/L
-```
-
-#### Predictive Breach Detection
-
-Machine learning models analyse trends and forecast future violations before they happen.
-
-Models considered:
-
-- Random Forest
-- XGBoost
-- LSTM Time-Series Forecasting
-- Isolation Forest for anomaly detection
-
-Predictions include:
-
-- Probability of compliance breach
-- Estimated time-to-breach
-- Likely pollutant causing failure
-
----
-
-### 3. Automated Alerts & Reporting
-
-Compliance teams are notified immediately when issues arise.
-
-Automated outputs:
-
-- Email alerts
-- SMS notifications
-- Incident logs
-- Daily compliance summaries
-- Section 82 audit-ready PDF reports
-
----
-
-## System Architecture
-
-```text
-IoT Sensors
-   ↓
-Data Ingestion API
-   ↓
-Stream Processing Layer
-   ↓
-Compliance Validation Engine
-   ↓
-AI Prediction Engine
-   ↓
-Dashboard + Alerting + Reporting
-```
-
----
-
-## Tech Stack
-
-### Frontend
-
-- React
-- Next.js
-- Tailwind CSS
-- Chart.js / Recharts
-
-### Backend
+Backend:
 
 - Python
 - FastAPI
-- PostgreSQL
-- Redis
+- SQLAlchemy
+- SQLite by default
+- scikit-learn
+- matplotlib
+- ReportLab
 
-### AI / Analytics
+Frontend:
 
-- Pandas
-- Scikit-learn
-- XGBoost
-- TensorFlow / PyTorch
+- React
+- Vite
+- Recharts
 
-### Infrastructure
+Data:
 
-- Docker
-- GitHub Actions
-- Cloud deployment (AWS / Azure)
+- UCI Water Treatment Plant dataset
+- calibrated simulator baselines in `data/baselines.json`
 
----
-
-## Dataset
-
-Prototype trained using:
-
-**UCI Water Treatment Plant Dataset**
-
-https://archive.ics.uci.edu/dataset/106/water+treatment+plant
-
-Relevant features include:
-
-- Influent flow rate
-- pH measurements
-- BOD (DBO)
-- COD (DQO)
-- Suspended solids
-- Sediment levels
-- Treatment efficiency metrics
-
----
-
-## Key Features
-
-### Live Wastewater Visibility
-
-Continuous monitoring of industrial discharge conditions.
-
-### Instant Compliance Validation
-
-Automatic checking against UK industrial wastewater standards.
-
-### Predictive Alerts
-
-AI forecasts compliance failures before they occur.
-
-### Automated Documentation
-
-Generate regulator-ready compliance reports instantly.
-
-### Historical Intelligence
-
-Track long-term plant performance and identify recurring issues.
-
----
-
-## Example Workflow
-
-### 1. Sensor Data Received
-
-```json
-{
-  "PH-S": 5.7,
-  "DBO-S": 61,
-  "DQO-S": 242,
-  "SS-S": 29
-}
-```
-
-### 2. Compliance Engine Evaluates
+## Repository Layout
 
 ```text
-PH-S out of range (5.7 < 6.0)
-DBO-S exceeds limit (61 > 50)
+backend/
+  api/              FastAPI routes, schemas, database, ORM models
+  ML1/              compliance, anomaly detection, breach prediction
+  reporting/        aggregation, risk scoring, charts, PDF generation
+  services/         processing pipeline
+  simulator/        calibrated wastewater simulator and scenarios
+  tests/            backend tests
+
+frontend/aquasenseAI/
+  src/              Vite React dashboard
+  package.json      frontend scripts/dependencies
+
+data/               calibration artifacts and local generated assets
+prompts/            implementation notes/plans
+scripts/            dataset preprocessing/validation utilities
 ```
 
-### 3. AI Predicts Escalation
+## Run Locally
 
-```text
-87% probability of major breach within 2 hours
-Likely cause: biological treatment instability
+Install backend dependencies:
+
+```powershell
+python -m pip install -r requirements.txt
 ```
 
-### 4. Automated Response
+Install frontend dependencies:
 
-- Dashboard turns red
-- Compliance team alerted
-- Incident report generated
-- Recommended intervention displayed
-
----
-
-## Repository Structure
-
-```bash
-aquasense-ai/
-│
-├── backend/
-│   ├── api/
-│   ├── validation/
-│   ├── prediction/
-│   └── reporting/
-│
-├── frontend/
-│   ├── dashboard/
-│   └── components/
-│
-├── data/
-│   └── water_treatment_dataset.csv
-│
-├── notebooks/
-│   └── model_training.ipynb
-│
-├── tests/
-│
-└── README.md
-```
-
----
-
-## Running Locally
-
-### Clone repository
-
-```bash
-git clone https://github.com/your-team/aquasense-ai.git
-cd aquasense-ai
-```
-
-### Install backend dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### Start backend
-
-```bash
-uvicorn app.main:app --reload
-```
-
-### Start frontend
-
-```bash
+```powershell
+cd frontend/aquasenseAI
 npm install
-npm run dev
 ```
 
----
+Start the backend from the repo root:
 
-## Future Improvements
+```powershell
+python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
 
-- Integration with live industrial IoT sensors
-- Adaptive ML models per facility
-- Contaminant-specific forecasting
-- Satellite/environmental impact linkage
-- ESG reporting integration
-- Regulatory API submission
+Start the frontend:
 
----
+```powershell
+cd frontend/aquasenseAI
+npm run dev -- --host 127.0.0.1 --port 5173
+```
 
-## Impact
+Open:
 
-AquaSense AI helps industry:
+```text
+http://127.0.0.1:5173
+```
 
-- Prevent environmental damage
-- Reduce regulatory fines
-- Improve operational efficiency
-- Automate compliance workflows
-- Build sustainable industrial practices
+Useful backend URLs:
 
----
+```text
+http://127.0.0.1:8000/ready
+http://127.0.0.1:8000/health
+ws://localhost:8000/ws/readings
+```
 
-## Team Vision
+## Main API Surface
 
-We believe wastewater compliance should be **continuous, predictive, and automated**.
+- `GET /ready` - readiness check
+- `GET /health` - API health check
+- `GET /sensors/latest` - latest enriched simulator reading
+- `GET /alerts` - recent in-memory alert feed
+- `POST /compliance` - check a submitted reading
+- `POST /predict` - run prediction on a submitted reading
+- `POST /analyze` - run a submitted reading through the full pipeline
+- `POST /scenarios/trigger` - trigger a simulator anomaly scenario
+- `POST /reports/generate` - start PDF report generation
+- `GET /reports/{report_id}` - report status/metadata
+- `GET /reports/latest` - latest completed report metadata
+- `GET /reports/download/{report_id}` - download a generated PDF
+- `WS /ws/readings` - live enriched readings stream
 
-AquaSense AI enables industry to move from:
+## What Is Done
 
-**Reactive compliance → Proactive environmental intelligence**
+- Calibrated wastewater simulator with six monitored parameters.
+- Scenario injection for sudden dump, gradual leak, and sensor drift.
+- Rule-based compliance engine.
+- Isolation Forest anomaly detector.
+- Breach predictor and composite risk score.
+- Unified processing pipeline for simulator/API readings.
+- FastAPI backend with REST and WebSocket endpoints.
+- SQLite persistence for readings, analyses, alerts, and reports.
+- Background PDF report generation.
+- All-parameter report chart and parameter summary table.
+- React dashboard wired to live WebSocket readings.
+- Dashboard controls for scenario triggering and report generation/download.
+- Responsive dashboard sidebar/topbar behavior.
+- backend tests for compliance, predictor, pipeline, integration, and reporting smoke paths.
 
----
+## Still Missing
+
+- Production authentication and authorization.
+- Real IoT ingestion instead of simulator-only input.
+- Database migrations; tables are currently created directly through SQLAlchemy metadata.
+- Deployment configuration.
+- Robust environment configuration for frontend/backend URLs.
+- Stronger report history UI beyond latest status/download.
+- More complete responsive QA across phones/tablets.
+- More frontend tests.
+- More realistic regulatory/legal copy for final presentation.
+- CI pipeline for tests/builds.
+- Push/deploy workflow for sharing the demo outside local development.
+
+## Useful Checks
+
+Backend tests:
+
+```powershell
+python -m pytest backend/tests
+```
+
+Frontend build:
+
+```powershell
+cd frontend/aquasenseAI
+npm run build
+```
+
+Frontend lint:
+
+```powershell
+cd frontend/aquasenseAI
+npm run lint
+```
+
+## Notes
+
+- The default database is `aquasense.db` in the repo root and is ignored by Git.
+- Generated reports are written under `data/reports/` and are ignored by Git.
+- The app currently assumes one demo facility: `FACILITY_001`.

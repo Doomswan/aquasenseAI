@@ -5,9 +5,9 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from Backend.ML1.anomaly import AnomalyDetector
-from Backend.ML1.compliance import CONSENT_LIMITS, check_compliance
-from Backend.ML1.predictor import BreachPredictor
+from backend.ML1.anomaly import AnomalyDetector
+from backend.ML1.compliance import CONSENT_LIMITS, check_compliance
+from backend.ML1.predictor import BreachPredictor
 
 
 MODEL_VERSION = "ml1_v1"
