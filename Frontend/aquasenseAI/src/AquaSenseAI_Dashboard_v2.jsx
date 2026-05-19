@@ -85,6 +85,35 @@ function predictBreach(history, param) {
 
 const VALID_STATUSES = new Set(["COMPLIANT", "WARNING", "VIOLATION"]);
 
+const DEFAULT_API_URL = window.location.port === "5173" ? "http://localhost:8000" : "";
+const API_URL = import.meta.env.VITE_API_URL || DEFAULT_API_URL;
+const DEFAULT_WS_ORIGIN = API_URL
+  ? API_URL.replace(/^http/, "ws")
+  : `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}`;
+const WS_URL = import.meta.env.VITE_WS_URL || `${DEFAULT_WS_ORIGIN}/ws/readings`;
+
+function normalizePrediction(prediction) {
+  if (!prediction?.parameter) return null;
+  const minutesUntil = prediction.minutesUntil ?? prediction.minutes_until_breach;
+  const slope = prediction.slope ?? prediction.slope_per_minute;
+  const predicted = prediction.predicted ?? prediction.projected_value;
+  const slopeUnit = prediction.slope_per_minute != null && prediction.slope == null ? "per_minute" : "per_step";
+  return {
+    ...prediction,
+    minutesUntil: Number.isFinite(minutesUntil) ? minutesUntil : null,
+    slope: Number.isFinite(slope) ? slope : null,
+    slopeUnit,
+    predicted: Number.isFinite(predicted) ? predicted : null,
+  };
+}
+
+function minutesBetween(a, b) {
+  const start = Date.parse(a);
+  const end = Date.parse(b);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return 1;
+  return (end - start) / 60000;
+}
+
 function validateReadings(rawReadings, prevReadings) {
   /*
    * Filters one raw readings object against the CONSENT_LIMITS keys. Numeric finite
@@ -149,10 +178,14 @@ function SensorChart({ data, param, prediction }) {
    * even when current readings are well within range.
    */
   const info = CONSENT_LIMITS[param];
-  const chartData = data.map((r, i) => ({ i, value: r.readings[param], time: r._localTime }));
+  const chartData = data.map((r, i) => ({ i, value: r.readings[param], time: r._localTime, timestamp: r.timestamp }));
   if (prediction && prediction.slope) {
     const last = chartData[chartData.length - 1];
-    if (last) for (let j = 1; j <= 8; j++) chartData.push({ i: last.i + j, predicted: +(last.value + prediction.slope * j).toFixed(2) });
+    const previous = chartData.slice(0, -1).reverse().find((point) => typeof point.value === "number");
+    const slopePerStep = prediction.slopeUnit === "per_minute" && previous
+      ? prediction.slope * minutesBetween(previous.timestamp, last?.timestamp)
+      : prediction.slope;
+    if (last) for (let j = 1; j <= 8; j++) chartData.push({ i: last.i + j, predicted: +(last.value + slopePerStep * j).toFixed(2) });
   }
   const values = chartData.map((d) => d.value || d.predicted).filter(Boolean);
   let yMin = Math.floor(Math.min(...values) * 0.92);
@@ -163,7 +196,7 @@ function SensorChart({ data, param, prediction }) {
   const staleFields = data[data.length - 1]?._staleFields || [];
   const isStale = staleFields.includes(param);
   const isViolation = !isStale && ((info.max && current > info.max) || (info.min != null && current < info.min));
-  const hasPrediction = prediction && prediction.minutesUntil != null;
+  const hasPrediction = prediction && Number.isFinite(prediction.minutesUntil);
   const accent = isStale ? C.red : isViolation ? C.red : hasPrediction ? C.amber : C.cyan;
 
   return (
@@ -295,9 +328,6 @@ export default function AquaSenseDashboard() {
   const lastReadingsRef = useRef(null);
   const lastAnomalyScoreRef = useRef(0);
 
-  const WS_URL = "ws://localhost:8000/ws/readings";
-  const API_URL = "http://localhost:8000";
-
   const MAX_VISIBLE_ATTEMPTS = 5;
   const MAX_RECONNECT_DELAY = 30000;
 
@@ -344,7 +374,10 @@ export default function AquaSenseDashboard() {
       // Trust backend predictions when present and well-formed; otherwise extrapolate locally.
       let preds = {};
       if (Array.isArray(payload.predictions) && payload.predictions.length > 0) {
-        payload.predictions.forEach((p) => { if (p?.parameter) preds[p.parameter] = p; });
+        payload.predictions.forEach((p) => {
+          const normalized = normalizePrediction(p);
+          if (normalized) preds[normalized.parameter] = normalized;
+        });
       } else {
         Object.keys(CONSENT_LIMITS).forEach((param) => {
           const pred = predictBreach(next, param);
@@ -355,7 +388,7 @@ export default function AquaSenseDashboard() {
 
       // Only trust finite numeric scores. Anomaly falls back to last known good rather than zero so a single bad payload doesn't blank the tile.
       setRiskScore(Number.isFinite(payload.risk_score) ? Math.round(payload.risk_score) : localRiskScore(clean));
-      const rawAnomaly = payload.anomaly?.score;
+      const rawAnomaly = payload.anomaly?.anomaly_score ?? payload.anomaly?.score;
       const anomaly = Number.isFinite(rawAnomaly) ? Math.round(rawAnomaly) : lastAnomalyScoreRef.current;
       lastAnomalyScoreRef.current = anomaly;
       setAnomalyScore(anomaly);
@@ -545,7 +578,7 @@ export default function AquaSenseDashboard() {
         console.error("Report poll failed:", e);
       }
     }, 2000);
-  }, [API_URL, addAlert]);
+  }, [addAlert]);
 
   const triggerReport = async () => {
     /* POST /reports/generate, then poll the status endpoint until COMPLETED or FAILED. */
