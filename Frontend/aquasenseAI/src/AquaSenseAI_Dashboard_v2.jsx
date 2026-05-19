@@ -7,7 +7,6 @@ import {
   CartesianGrid,
   ResponsiveContainer,
   ReferenceLine,
-  Tooltip,
 } from "recharts";
 
 /* ───────────────────────────────────────────────
@@ -25,95 +24,6 @@ const CONSENT_LIMITS = {
 /* ───────────────────────────────────────────────
    FALLBACK SIMULATOR (runs when backend is offline)
    ─────────────────────────────────────────────── */
-const BASELINES = {
-  ph: { mean: 7.8, std: 0.4, min: 2, max: 14 },
-  cod: { mean: 320, std: 80, min: 50, max: 800 },
-  bod: { mean: 180, std: 60, min: 20, max: 600 },
-  tss: { mean: 250, std: 70, min: 30, max: 700 },
-  temperature: { mean: 20, std: 3, min: 8, max: 50 },
-  toxicity: { mean: 0.15, std: 0.08, min: 0, max: 1.0 },
-};
-
-function gaussianRandom() {
-  // Box-Muller transform: converts two uniform random values into a standard normal sample.
-  let u = 0, v = 0;
-  while (u === 0) u = Math.random();
-  while (v === 0) v = Math.random();
-  return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
-}
-
-/*
- * Mirrors the backend simulator so the dashboard works offline. Maintains running
- * sensor state between ticks and fires random anomaly events to keep demos realistic.
- */
-class FallbackSimulator {
-  constructor() {
-    // Seed each sensor near its baseline mean so the first tick produces a plausible reading.
-    this.state = {};
-    this.t = 0;
-    this.anomalyCountdown = 0;
-    this.anomalyType = null;
-    Object.entries(BASELINES).forEach(([k, v]) => {
-      this.state[k] = v.mean + gaussianRandom() * v.std * 0.2;
-    });
-  }
-  generate() {
-    /*
-     * Advances the simulation by one tick and returns an enriched payload shaped to
-     * match the backend response format. Applies a diurnal scaling factor to
-     * load-sensitive parameters (COD, BOD, TSS) and randomly triggers an anomaly
-     * event with ~1.5% probability per tick. The payload mirrors the backend schema
-     * so the UI handles live and simulated data through the same code path.
-     */
-    const hour = new Date().getHours();
-    const diurnal = 1.0 + 0.3 * Math.sin(Math.PI * (hour - 6) / 12);
-    const reading = {};
-    if (this.anomalyCountdown <= 0 && Math.random() < 0.015) {
-      this.anomalyType = ["gradual_leak", "sudden_dump", "sensor_drift"][Math.floor(Math.random() * 3)];
-      this.anomalyCountdown = this.anomalyType === "sudden_dump" ? 3 : 15;
-    }
-    Object.entries(BASELINES).forEach(([p, cfg]) => {
-      let noise = gaussianRandom() * cfg.std * 0.08;
-      let value = ["cod", "bod", "tss"].includes(p) ? this.state[p] * diurnal + noise : this.state[p] + noise;
-      this.state[p] += gaussianRandom() * cfg.std * 0.015;
-      // Mean-reversion: gently pulls state back toward baseline each tick to prevent long-term drift.
-      this.state[p] += (cfg.mean - this.state[p]) * 0.04;
-      if (this.anomalyCountdown > 0) {
-        if (this.anomalyType === "sudden_dump") {
-          if (p === "cod") value *= 1.8;
-          if (p === "bod") value *= 1.5;
-          if (p === "ph") value -= 1.2;
-          if (p === "tss") value *= 1.4;
-        } else if (this.anomalyType === "gradual_leak") {
-          if (p === "cod") value += this.anomalyCountdown * 8;
-          if (p === "bod") value += this.anomalyCountdown * 5;
-          if (p === "ph") value -= this.anomalyCountdown * 0.06;
-        } else if (this.anomalyType === "sensor_drift") {
-          if (p === "tss") value += this.anomalyCountdown * 6;
-          if (p === "temperature") value += this.anomalyCountdown * 0.3;
-        }
-      }
-      reading[p] = Math.max(cfg.min, Math.min(cfg.max, parseFloat(value.toFixed(2))));
-    });
-    if (this.anomalyCountdown > 0) this.anomalyCountdown--;
-    else this.anomalyType = null;
-    this.t++;
-
-    // Build enriched payload matching backend format
-    const compliance = localComplianceCheck(reading);
-    return {
-      timestamp: new Date().toISOString(),
-      facility_id: "FACILITY_001",
-      readings: reading,
-      compliance: compliance,
-      anomaly: { score: 0, is_anomaly: false },
-      predictions: [],
-      risk_score: localRiskScore(reading),
-      scenario_status: { is_active: false, type: null },
-    };
-  }
-}
-
 function localComplianceCheck(r) {
   /*
    * Checks all sensor readings against CONSENT_LIMITS at two thresholds: exceeding
@@ -211,7 +121,6 @@ const C = {
 };
 
 const statusColor = { COMPLIANT: C.green, WARNING: C.amber, VIOLATION: C.red };
-const statusBg = { COMPLIANT: C.greenGlow, WARNING: C.amberGlow, VIOLATION: C.redGlow };
 const statusIcon = { COMPLIANT: "✓", WARNING: "⚠", VIOLATION: "✕" };
 
 /* ───────────────────────────────────────────────
@@ -378,7 +287,6 @@ export default function AquaSenseDashboard() {
   const [reportState, setReportState] = useState({ status: "idle", id: null, error: null });
   const reportPollRef = useRef(null);
 
-  const simulatorRef = useRef(null);
   const wsRef = useRef(null);
   const reconnectAttemptsRef = useRef(0);
   const reconnectTimerRef = useRef(null);
@@ -579,7 +487,7 @@ export default function AquaSenseDashboard() {
         wsRef.current.onmessage = null;
         wsRef.current.onerror = null;
         wsRef.current.onclose = null;
-        try { wsRef.current.close(); } catch (e) { /* ignore */ }
+        try { wsRef.current.close(); } catch { /* ignore */ }
         wsRef.current = null;
       }
     };

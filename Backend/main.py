@@ -18,7 +18,7 @@ from Backend.reporting.generator import create_pending_report, generate_report
 
 logger = logging.getLogger(__name__)
 
-_DIST = pathlib.Path(__file__).parent.parent / "frontend" / "dist"
+_DIST = pathlib.Path(__file__).parent.parent / "Frontend" / "aquasenseAI" / "dist"
 _DAILY_INTERVAL_SECONDS = 24 * 60 * 60
 
 # Create tables for results, analyses, alerts, and reports on startup.

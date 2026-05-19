@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import logging
 from collections import Counter
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from Backend.api.database import SessionLocal
-from Backend.api.models import Report, ReportStatus
+from Backend.api.models import Report, ReportStatus, Result
 from Backend.reporting.aggregation import aggregate_window
 from Backend.reporting.charts import render_hero_chart
 from Backend.reporting.pdf import render_pdf
@@ -68,7 +68,7 @@ def generate_report(report_id: int) -> None:
             dto = ComplianceReport(
                 metadata=ReportMetadata(
                     facility_id=facility_id,
-                    generated_at=datetime.utcnow(),
+                    generated_at=datetime.now(timezone.utc).replace(tzinfo=None),
                     start_period=start,
                     end_period=end,
                 ),
@@ -107,13 +107,23 @@ def create_pending_report(
     now: datetime | None = None,
 ) -> int:
     """Insert a PENDING report row covering the last `window_hours` and return its id."""
-    # Pad the window end by one minute so readings landing in the same second the report
-    # was triggered are still included; the simulator can also emit slightly future
-    # timestamps when running faster than real time.
-    end = (now or datetime.utcnow()) + timedelta(minutes=1)
-    start = end - timedelta(hours=window_hours) - timedelta(minutes=1)
     db = SessionLocal()
     try:
+        latest_reading_at = (
+            db.query(Result.sensor_timestamp)
+            .filter(Result.site_id == facility_id)
+            .order_by(Result.sensor_timestamp.desc())
+            .limit(1)
+            .scalar()
+        )
+        anchor = now or latest_reading_at or datetime.now(timezone.utc).replace(tzinfo=None)
+        if anchor.tzinfo is not None:
+            anchor = anchor.astimezone(timezone.utc).replace(tzinfo=None)
+
+        # Pad both ends so reports include readings generated in the same minute as the trigger.
+        end = anchor + timedelta(minutes=1)
+        start = end - timedelta(hours=window_hours) - timedelta(minutes=1)
+
         report = Report(
             facility_id=facility_id,
             start_period=start,
