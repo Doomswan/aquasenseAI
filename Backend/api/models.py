@@ -1,4 +1,4 @@
-"""ORM models for raw sensor data (`results`) and ML output (`analyses`)."""
+"""ORM models for raw sensor data (`results`), ML output (`analyses`), reporting alerts, and generated reports."""
 
 from __future__ import annotations
 
@@ -17,12 +17,19 @@ from sqlalchemy import (
     Integer,
     JSON,
     String,
+    Text,
     func,
 )
 from sqlalchemy.ext.mutable import MutableDict, MutableList
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
+
+
+class ReportStatus(str, enum.Enum):
+    PENDING = "PENDING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
 
 
 class ComplianceStatus(str, enum.Enum):
@@ -131,4 +138,55 @@ class Analysis(Base):
             "risk_score >= 0 AND risk_score <= 100",
             name="ck_analyses_risk_score_range",
         ),
+    )
+
+
+class Alert(Base):
+    """One operational alert event derived from a reading (violation, warning, anomaly, predicted breach)."""
+
+    __tablename__ = "alerts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+
+    timestamp: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    facility_id: Mapped[str] = mapped_column(String(64), nullable=False, default="FACILITY_001")
+
+    severity: Mapped[str] = mapped_column(String(16), nullable=False)
+    parameter: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    event_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    __table_args__ = (
+        Index("ix_alerts_timestamp", "timestamp"),
+        Index("ix_alerts_facility_timestamp", "facility_id", "timestamp"),
+    )
+
+
+class Report(Base):
+    """One generated PDF report, with status + filesystem path for download."""
+
+    __tablename__ = "reports"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+
+    facility_id: Mapped[str] = mapped_column(String(64), nullable=False, default="FACILITY_001")
+
+    generated_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), nullable=False
+    )
+    start_period: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    end_period: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+    total_readings: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    report_path: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
+
+    generation_status: Mapped[ReportStatus] = mapped_column(
+        Enum(ReportStatus, native_enum=False, length=16),
+        nullable=False,
+        default=ReportStatus.PENDING,
+    )
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    __table_args__ = (
+        Index("ix_reports_generated_at", "generated_at"),
     )

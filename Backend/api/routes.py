@@ -12,6 +12,7 @@ from Backend.ML1.compliance import check_compliance
 from Backend.ML1.predictor import BreachPredictor
 from Backend.api.schemas import ComplianceRequest, PredictionRequest, ScenarioRequest
 from Backend.api.temp import html, html2
+from Backend.reporting.persistence import persist_reading
 from Backend.simulator.generator import WastewaterSimulator
 from Backend.simulator.scenarios import AnomalyManager, SCENARIO_TYPES
 
@@ -65,6 +66,10 @@ def enrich_reading(payload: dict) -> dict:
             "predictions": predictions,
             "risk_score": risk_score,
         })
+
+    # Persist before any websocket emission so reports reflect what the dashboard saw.
+    # Failures inside persist_reading are swallowed and logged; ingestion never crashes.
+    persist_reading(payload, enriched)
 
     return enriched
 
@@ -170,7 +175,8 @@ async def websocket_readings(websocket: WebSocket) -> str | None:
     await websocket.accept()
     try:
         while True:
-            latest_reading = enrich_reading(simulator.generate())
+            # Run enrichment + persistence in a threadpool so SQL writes do not block the event loop.
+            latest_reading = await asyncio.to_thread(enrich_reading, simulator.generate())
             await websocket.send_json(latest_reading)
             await asyncio.sleep(3)
     except WebSocketDisconnect as e:
