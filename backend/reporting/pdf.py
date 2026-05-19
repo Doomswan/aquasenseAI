@@ -18,7 +18,11 @@ from reportlab.platypus import (
     TableStyle,
 )
 
+<<<<<<< HEAD:Backend/reporting/pdf.py
 from reporting.schema import ComplianceReport
+=======
+from backend.reporting.schema import ComplianceReport
+>>>>>>> 4614cf521b8516070bebd6b6371fcb957b7e09e8:backend/reporting/pdf.py
 
 
 DARK_BG = colors.HexColor("#0f172a")

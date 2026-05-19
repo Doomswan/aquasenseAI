@@ -12,7 +12,11 @@ import math
 from typing import Any
 
 try:
+<<<<<<< HEAD:Backend/prediction/verification.py
     from ML1.compliance import CONSENT_LIMITS, check_compliance
+=======
+    from backend.ML1.compliance import CONSENT_LIMITS, check_compliance
+>>>>>>> 4614cf521b8516070bebd6b6371fcb957b7e09e8:backend/prediction/verification.py
 except ImportError:
     import sys
     from pathlib import Path

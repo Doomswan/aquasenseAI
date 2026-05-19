@@ -10,6 +10,7 @@ from unittest.mock import patch
 import pytest
 from fastapi.testclient import TestClient
 
+<<<<<<< HEAD:Backend/tests/test_reporting_smoke.py
 from api.database import SessionLocal
 from api.models import Alert, Analysis, Report, ReportStatus, Result
 from api.routes import enrich_reading
@@ -17,6 +18,15 @@ from main import app
 from reporting.generator import create_pending_report, generate_report
 from simulator.generator import WastewaterSimulator
 from simulator.scenarios import AnomalyManager
+=======
+from backend.api.database import SessionLocal
+from backend.api.models import Alert, Analysis, Report, ReportStatus, Result
+from backend.api.routes import enrich_reading
+from backend.main import app
+from backend.reporting.generator import create_pending_report, generate_report
+from backend.simulator.generator import WastewaterSimulator
+from backend.simulator.scenarios import AnomalyManager
+>>>>>>> 4614cf521b8516070bebd6b6371fcb957b7e09e8:backend/tests/test_reporting_smoke.py
 
 
 def _wipe_reporting_tables():
@@ -53,7 +63,11 @@ def test_persistence_failure_does_not_crash_ingestion():
     """A SQL error inside persist_reading is swallowed; ingestion continues and returns the enriched payload."""
     _wipe_reporting_tables()
     sim = WastewaterSimulator(facility_id="FACILITY_001", seed=11)
+<<<<<<< HEAD:Backend/tests/test_reporting_smoke.py
     with patch("api.routes.persist_reading", side_effect=RuntimeError("boom")):
+=======
+    with patch("backend.api.routes.persist_reading", side_effect=RuntimeError("boom")):
+>>>>>>> 4614cf521b8516070bebd6b6371fcb957b7e09e8:backend/tests/test_reporting_smoke.py
         enriched = enrich_reading(sim.generate())
     assert "compliance" in enriched
     assert "anomaly" in enriched
@@ -90,7 +104,11 @@ def test_generate_report_failure_marks_row_failed():
 
     report_id = create_pending_report(window_hours=24)
 
+<<<<<<< HEAD:Backend/tests/test_reporting_smoke.py
     with patch("reporting.generator.render_pdf", side_effect=RuntimeError("pdf went bang")):
+=======
+    with patch("backend.reporting.generator.render_pdf", side_effect=RuntimeError("pdf went bang")):
+>>>>>>> 4614cf521b8516070bebd6b6371fcb957b7e09e8:backend/tests/test_reporting_smoke.py
         generate_report(report_id)
 
     db = SessionLocal()

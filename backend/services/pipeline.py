@@ -5,9 +5,15 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from uuid import uuid4
 
+<<<<<<< HEAD:Backend/services/pipeline.py
 from ML1.anomaly import AnomalyDetector
 from ML1.compliance import CONSENT_LIMITS, check_compliance
 from ML1.predictor import BreachPredictor
+=======
+from backend.ML1.anomaly import AnomalyDetector
+from backend.ML1.compliance import CONSENT_LIMITS, check_compliance
+from backend.ML1.predictor import BreachPredictor
+>>>>>>> 4614cf521b8516070bebd6b6371fcb957b7e09e8:backend/services/pipeline.py
 
 
 MODEL_VERSION = "ml1_v1"

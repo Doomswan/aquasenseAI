@@ -1,6 +1,10 @@
 import unittest
 
+<<<<<<< HEAD:Backend/tests/test_compliance.py
 from ML1.compliance import check_compliance
+=======
+from backend.ML1.compliance import check_compliance
+>>>>>>> 4614cf521b8516070bebd6b6371fcb957b7e09e8:backend/tests/test_compliance.py
 
 
 class ComplianceTestCase(unittest.TestCase):

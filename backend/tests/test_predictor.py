@@ -1,8 +1,13 @@
 import time
 import unittest
 
+<<<<<<< HEAD:Backend/tests/test_predictor.py
 from ML1.compliance import check_compliance
 from ML1.predictor import BreachPredictor
+=======
+from backend.ML1.compliance import check_compliance
+from backend.ML1.predictor import BreachPredictor
+>>>>>>> 4614cf521b8516070bebd6b6371fcb957b7e09e8:backend/tests/test_predictor.py
 
 
 class BreachPredictorTestCase(unittest.TestCase):

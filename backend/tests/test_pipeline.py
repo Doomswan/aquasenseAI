@@ -1,7 +1,12 @@
 import unittest
 
+<<<<<<< HEAD:Backend/tests/test_pipeline.py
 from simulator import WastewaterSimulator
 from services.pipeline import ProcessingPipeline
+=======
+from backend.simulator import WastewaterSimulator
+from backend.services.pipeline import ProcessingPipeline
+>>>>>>> 4614cf521b8516070bebd6b6371fcb957b7e09e8:backend/tests/test_pipeline.py
 
 
 class ProcessingPipelineTestCase(unittest.TestCase):

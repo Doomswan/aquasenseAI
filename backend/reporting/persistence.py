@@ -8,8 +8,13 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+<<<<<<< HEAD:Backend/reporting/persistence.py
 from api.database import SessionLocal
 from api.models import Alert, Analysis, AlertLevel, ComplianceStatus, Result
+=======
+from backend.api.database import SessionLocal
+from backend.api.models import Alert, Analysis, AlertLevel, ComplianceStatus, Result
+>>>>>>> 4614cf521b8516070bebd6b6371fcb957b7e09e8:backend/reporting/persistence.py
 
 logger = logging.getLogger(__name__)
 

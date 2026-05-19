@@ -18,8 +18,13 @@ matplotlib.use("Agg")
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 
+<<<<<<< HEAD:Backend/reporting/charts.py
 from reporting.repositories import ReadingRow
 from simulator.calibration import get_consent_limits
+=======
+from backend.reporting.repositories import ReadingRow
+from backend.simulator.calibration import get_consent_limits
+>>>>>>> 4614cf521b8516070bebd6b6371fcb957b7e09e8:backend/reporting/charts.py
 
 
 DARK_BG = "#0f172a"

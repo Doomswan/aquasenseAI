@@ -7,8 +7,13 @@ from typing import Optional
 
 from pydantic import BaseModel
 
+<<<<<<< HEAD:Backend/reporting/schema.py
 from reporting.aggregation import AggregatedWindow
 from reporting.risk import RiskSummary
+=======
+from backend.reporting.aggregation import AggregatedWindow
+from backend.reporting.risk import RiskSummary
+>>>>>>> 4614cf521b8516070bebd6b6371fcb957b7e09e8:backend/reporting/schema.py
 
 
 class ReportMetadata(BaseModel):

@@ -18,7 +18,7 @@ from reporting.generator import create_pending_report, generate_report
 
 logger = logging.getLogger(__name__)
 
-_DIST = pathlib.Path(__file__).parent.parent / "Frontend" / "aquasenseAI" / "dist"
+_DIST = pathlib.Path(__file__).parent.parent / "frontend" / "aquasenseAI" / "dist"
 _DAILY_INTERVAL_SECONDS = 24 * 60 * 60
 
 # Create tables for results, analyses, alerts, and reports on startup.
@@ -54,7 +54,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="AquaSense AI Backend",
+    title="AquaSense AI backend",
     description="Wastewater compliance monitoring, simulation, and ML analysis API.",
     version="1.0.0",
     lifespan=lifespan,
