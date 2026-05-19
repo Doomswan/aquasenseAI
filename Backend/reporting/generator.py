@@ -107,8 +107,11 @@ def create_pending_report(
     now: datetime | None = None,
 ) -> int:
     """Insert a PENDING report row covering the last `window_hours` and return its id."""
-    end = now or datetime.utcnow()
-    start = end - timedelta(hours=window_hours)
+    # Pad the window end by one minute so readings landing in the same second the report
+    # was triggered are still included; the simulator can also emit slightly future
+    # timestamps when running faster than real time.
+    end = (now or datetime.utcnow()) + timedelta(minutes=1)
+    start = end - timedelta(hours=window_hours) - timedelta(minutes=1)
     db = SessionLocal()
     try:
         report = Report(

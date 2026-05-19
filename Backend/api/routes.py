@@ -72,8 +72,13 @@ def enrich_reading(payload: dict) -> dict:
         })
 
     # Persist before any websocket emission so reports reflect what the dashboard saw.
-    # Failures inside persist_reading are swallowed and logged; ingestion never crashes.
-    persist_reading(payload, enriched)
+    # persist_reading swallows its own DB errors; this outer guard catches anything else
+    # (import errors, mocked failures, etc.) so the ingestion pipeline never crashes.
+    try:
+        persist_reading(payload, enriched)
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("persist_reading raised; continuing ingestion")
 
     return enriched
 
