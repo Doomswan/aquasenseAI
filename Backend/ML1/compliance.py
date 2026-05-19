@@ -22,6 +22,7 @@ READING_ALIASES = {
 
 
 def _safe_float(value):
+    """Convert a value to float, returning None for invalid, NaN, or infinite inputs."""
     try:
         converted = float(value)
     except (TypeError, ValueError):
@@ -34,6 +35,7 @@ def _safe_float(value):
 
 
 def _get_reading_value(readings: dict, param: str):
+    """Look up a parameter value from the reading dict, resolving any field name aliases."""
     for key in READING_ALIASES.get(param, (param,)):
         if key in readings:
             return _safe_float(readings.get(key))
@@ -42,6 +44,14 @@ def _get_reading_value(readings: dict, param: str):
 
 
 def check_compliance(readings: dict) -> dict:
+    """
+    Check sensor readings against consent limits and return the compliance result.
+
+    Evaluates each parameter against its upper and lower limits. Parameters
+    approaching a limit are flagged as WARNING; parameters that have exceeded a
+    limit are flagged as VIOLATION. Returns a dict with status, violations list,
+    and warnings list.
+    """
     violations = []
     warnings = []
 

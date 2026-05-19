@@ -160,6 +160,11 @@ class BreachPredictor:
         return predictions
 
     def _predict_param(self, param: str, buffer: deque[tuple[float, float]]) -> dict | None:
+        """
+        Fits a linear regression over the rolling buffer and checks if the trend will breach a consent limit.
+
+        Returns a prediction dict if a breach is current or forecast within the horizon, otherwise None.
+        """
         raw_times = np.array([timestamp for timestamp, _ in buffer], dtype=float)
         values = np.array([value for _, value in buffer], dtype=float)
 
@@ -273,6 +278,7 @@ class BreachPredictor:
         confidence: float,
         breach_type: str,
     ) -> dict:
+        """Assemble the standardised prediction result dict with urgency level and human-readable message."""
         trend = "rising" if slope_per_minute > 0 else "falling" if slope_per_minute < 0 else "stable"
 
         if minutes_until_breach <= 20:
@@ -487,6 +493,7 @@ class BreachPredictor:
         return summary
 
     def _recent_slope_per_minute(self, buffer: deque[tuple[float, float]], points: int = 5) -> float:
+        """Calculate the average rate of change per minute over the most recent readings in the buffer."""
         if len(buffer) < 2:
             return 0.0
 

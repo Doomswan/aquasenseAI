@@ -97,6 +97,13 @@ class WastewaterSimulator:
         self.anomaly_manager.trigger(scenario_type)
 
     def _apply_relationships(self, readings: dict) -> None:
+        """
+        Adjust readings to reflect real-world correlations between wastewater parameters.
+
+        High COD suppresses pH and raises BOD. High TSS adds further BOD pressure.
+        These adjustments keep the simulated data chemically plausible rather than
+        treating each parameter as fully independent.
+        """
         cod = readings["cod"]
         tss = readings["tss"]
         cod_mean = self.baselines["cod"]["mean"]
@@ -123,11 +130,13 @@ class WastewaterSimulator:
             readings["ph"] -= min(0.25, organic_pressure * ph_corr * 0.12)
 
     def _clamp(self, param: str, value: float) -> float:
+        """Clamp a parameter value to its calibrated min/max range."""
         baseline = self.baselines[param]
         return float(np.clip(value, baseline["min"], baseline["max"]))
 
 
 def _reading_values(readings: list[dict], param: str) -> np.ndarray:
+    """Extract all values for a single parameter from a list of reading dicts."""
     return np.array([reading["readings"][param] for reading in readings], dtype=float)
 
 

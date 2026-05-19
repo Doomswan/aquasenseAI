@@ -22,6 +22,7 @@ class Base(DeclarativeBase):
 
 
 def get_db() -> Iterator[Session]:
+    """Yield a database session and ensure it is closed after the request finishes."""
     db = SessionLocal()
     try:
         yield db

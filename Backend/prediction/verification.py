@@ -80,6 +80,7 @@ UCI_TO_SENSOR_READING = {
 
 
 def _to_float(value: Any) -> float | None:
+    """Convert a value to float, returning None for None, empty strings, '?', and non-finite numbers."""
     if value is None:
         return None
 
