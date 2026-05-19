@@ -3,7 +3,7 @@ Layer 1: Rule-Based Compliance Engine
 Checks sensor readings against consent limits.
 """
 
-from Backend.simulator.calibration import get_consent_limits
+from simulator.calibration import get_consent_limits
 
 
 CONSENT_LIMITS = get_consent_limits()

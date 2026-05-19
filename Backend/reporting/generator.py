@@ -7,14 +7,14 @@ from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from Backend.api.database import SessionLocal
-from Backend.api.models import Report, ReportStatus
-from Backend.reporting.aggregation import aggregate_window
-from Backend.reporting.charts import render_hero_chart
-from Backend.reporting.pdf import render_pdf
-from Backend.reporting.repositories import AlertRepository, ReadingRepository
-from Backend.reporting.risk import compute_risk
-from Backend.reporting.schema import (
+from api.database import SessionLocal
+from api.models import Report, ReportStatus
+from reporting.aggregation import aggregate_window
+from reporting.charts import render_hero_chart
+from reporting.pdf import render_pdf
+from reporting.repositories import AlertRepository, ReadingRepository
+from reporting.risk import compute_risk
+from reporting.schema import (
     ComplianceReport,
     ExecutiveSummary,
     ReportMetadata,

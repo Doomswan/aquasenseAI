@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+
 import pathlib
 from contextlib import asynccontextmanager
 
@@ -9,16 +10,20 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+import uvicorn
 
-from Backend.api import models  # noqa: F401 — register ORM models before create_all runs
-from Backend.api.database import Base, engine
-from Backend.api.routes import router
-from Backend.reporting.generator import create_pending_report, generate_report
+from api import models  # noqa: F401 — register ORM models before create_all runs
+from api.database import Base, engine
+from api.routes import router
+from reporting.generator import create_pending_report, generate_report
 
 logger = logging.getLogger(__name__)
 
 _DIST = pathlib.Path(__file__).parent.parent / "frontend" / "dist"
 _DAILY_INTERVAL_SECONDS = 24 * 60 * 60
+from api.routes import router
+
+_DIST = pathlib.Path(__file__).parent.parent / "Frontend" / "dist"
 
 # Create tables for results, analyses, alerts, and reports on startup.
 # Idempotent: SQLAlchemy skips tables that already exist.
@@ -80,3 +85,6 @@ if _DIST.exists():
     def serve_frontend() -> FileResponse:
         """Serves the React SPA entry point."""
         return FileResponse(_DIST / "index.html")
+
+if __name__ == "__main__":
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
