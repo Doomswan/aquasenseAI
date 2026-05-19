@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import asyncio
+import logging
 import pathlib
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,14 +13,47 @@ from fastapi.staticfiles import StaticFiles
 from Backend.api import models  # noqa: F401 — register ORM models before create_all runs
 from Backend.api.database import Base, engine
 from Backend.api.routes import router
+from Backend.reporting.generator import create_pending_report, generate_report
+
+logger = logging.getLogger(__name__)
 
 _DIST = pathlib.Path(__file__).parent.parent / "frontend" / "dist"
+_DAILY_INTERVAL_SECONDS = 24 * 60 * 60
 
 # Create tables for results, analyses, alerts, and reports on startup.
 # Idempotent: SQLAlchemy skips tables that already exist.
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="AquaSense AI Backend", version="1.0.0")
+
+async def _daily_report_loop() -> None:
+    """Generate a 24h report once per day in the background, sleeping between runs."""
+    while True:
+        try:
+            await asyncio.sleep(_DAILY_INTERVAL_SECONDS)
+            report_id = await asyncio.to_thread(create_pending_report)
+            await asyncio.to_thread(generate_report, report_id)
+            logger.info("Daily report %s generated", report_id)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Daily report loop iteration failed; continuing")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Start the daily report loop on app startup and cancel it cleanly on shutdown."""
+    task = asyncio.create_task(_daily_report_loop())
+    try:
+        yield
+    finally:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+
+
+app = FastAPI(title="AquaSense AI Backend", version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
