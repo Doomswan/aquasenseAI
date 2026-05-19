@@ -1,0 +1,11 @@
+INFO:     127.0.0.1:53733 - "GET /ready HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58509 - "GET /ready HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55443 - "OPTIONS /scenarios/trigger HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55443 - "POST /scenarios/trigger HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53076 - "POST /scenarios/trigger HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53076 - "POST /scenarios/trigger HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49770 - "POST /scenarios/trigger HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49770 - "POST /scenarios/trigger HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55747 - "POST /scenarios/trigger HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55747 - "POST /scenarios/trigger HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49315 - "GET /sensors/latest HTTP/1.1" 200 OK

@@ -28,6 +28,16 @@ class IntegrationTestCase(unittest.TestCase):
         self.assertGreaterEqual(score, 0)
         self.assertLessEqual(score, 100)
 
+    def test_anomaly_reason_matches_anomaly_flag(self):
+        reason = AnomalyDetector._build_reason(
+            z_scores={"ph": 1.2, "cod": 0.4},
+            driving_feature="ph",
+            anomaly_score=51.0,
+            is_anomaly=True,
+        )
+
+        self.assertNotEqual(reason, "Sensor pattern appears normal")
+
     def test_generator_can_apply_anomaly_manager(self):
         manager = AnomalyManager(auto_inject=False, seed=42)
         simulator = WastewaterSimulator(seed=42, anomaly_manager=manager)

@@ -257,6 +257,13 @@ class AnomalyDetector:
         anomaly_score_100 = anomaly_score * 100
         is_anomaly = bool(model_prediction == -1 or anomaly_score_100 > 60)
 
+        reason = self._build_reason(
+            z_scores=z_scores,
+            driving_feature=driving_feature,
+            anomaly_score=anomaly_score_100,
+            is_anomaly=is_anomaly,
+        )
+
         return {
             "anomaly_score": round(anomaly_score_100, 2),
             "is_anomaly": is_anomaly,
@@ -264,11 +271,7 @@ class AnomalyDetector:
             "model_prediction": model_prediction,
             "z_scores": z_scores,
             "driving_feature": driving_feature,
-            "reason": self._build_reason(
-                z_scores=z_scores,
-                driving_feature=driving_feature,
-                anomaly_score=anomaly_score_100,
-            ),
+            "reason": reason,
         }
 
     # ---------------------------------------------------------------------
@@ -369,10 +372,14 @@ class AnomalyDetector:
         z_scores: dict,
         driving_feature: str,
         anomaly_score: float,
+        is_anomaly: bool = False,
     ) -> str:
         """
         Create a simple explanation for alerts and reports.
         """
+        if is_anomaly and anomaly_score <= 60:
+            return "Combined sensor pattern differs from normal wastewater behaviour"
+
         if anomaly_score <= 60:
             return "Sensor pattern appears normal"
 
