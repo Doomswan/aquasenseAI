@@ -1,6 +1,8 @@
 fastapi>=0.111.0
 joblib>=1.4
+matplotlib>=3.8
 numpy>=1.26
+reportlab>=4.0
 scikit-learn>=1.4
 fastapi[standard]
 sqlalchemy
