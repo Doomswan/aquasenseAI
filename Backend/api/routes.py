@@ -1,17 +1,22 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from collections import deque
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, BackgroundTasks, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, HTMLResponse
 
 from Backend.ML1.anomaly import AnomalyDetector
 from Backend.ML1.compliance import check_compliance
 from Backend.ML1.predictor import BreachPredictor
+from Backend.api.database import SessionLocal
+from Backend.api.models import Report, ReportStatus
 from Backend.api.schemas import ComplianceRequest, PredictionRequest, ScenarioRequest
 from Backend.api.temp import html, html2
+from Backend.reporting.generator import create_pending_report, generate_report
+from Backend.reporting.persistence import persist_reading
 from Backend.simulator.generator import WastewaterSimulator
 from Backend.simulator.scenarios import AnomalyManager, SCENARIO_TYPES
 
@@ -65,6 +70,15 @@ def enrich_reading(payload: dict) -> dict:
             "predictions": predictions,
             "risk_score": risk_score,
         })
+
+    # Persist before any websocket emission so reports reflect what the dashboard saw.
+    # persist_reading swallows its own DB errors; this outer guard catches anything else
+    # (import errors, mocked failures, etc.) so the ingestion pipeline never crashes.
+    try:
+        persist_reading(payload, enriched)
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("persist_reading raised; continuing ingestion")
 
     return enriched
 
@@ -142,6 +156,85 @@ def report_summary() -> dict:
     }
 
 
+def _report_dto(report: Report) -> dict:
+    """Serialise a Report row into the JSON shape returned by the report endpoints."""
+    return {
+        "id": report.id,
+        "facility_id": report.facility_id,
+        "generated_at": report.generated_at.isoformat() if report.generated_at else None,
+        "start_period": report.start_period.isoformat(),
+        "end_period": report.end_period.isoformat(),
+        "total_readings": report.total_readings,
+        "status": report.generation_status.value
+        if hasattr(report.generation_status, "value")
+        else str(report.generation_status),
+        "error_message": report.error_message,
+        "has_file": bool(report.report_path) and os.path.exists(report.report_path),
+    }
+
+
+@router.post("/reports/generate")
+def reports_generate(background_tasks: BackgroundTasks) -> dict:
+    """
+    Schedule a PDF report covering the last 24 hours for FACILITY_001.
+
+    Creates a PENDING report row immediately and returns its id, then runs the
+    full generation pipeline (aggregation, risk score, chart, PDF) in the
+    background. The client polls GET /reports/{id} to learn when status flips
+    to COMPLETED or FAILED.
+    """
+    report_id = create_pending_report()
+    background_tasks.add_task(generate_report, report_id)
+    return {"id": report_id, "status": ReportStatus.PENDING.value}
+
+
+@router.get("/reports/latest")
+def reports_latest() -> dict:
+    """Return metadata for the most recently completed report, or 404 if none exist yet."""
+    db = SessionLocal()
+    try:
+        report = (
+            db.query(Report)
+            .filter(Report.generation_status == ReportStatus.COMPLETED)
+            .order_by(Report.generated_at.desc())
+            .first()
+        )
+        if report is None:
+            raise HTTPException(status_code=404, detail="No completed reports yet.")
+        return _report_dto(report)
+    finally:
+        db.close()
+
+
+@router.get("/reports/download/{report_id}")
+def reports_download(report_id: int) -> FileResponse:
+    """Stream the generated PDF for one completed report, or 404 if it is not ready on disk."""
+    db = SessionLocal()
+    try:
+        report = db.get(Report, report_id)
+        if report is None:
+            raise HTTPException(status_code=404, detail="Report not found.")
+        if not report.report_path or not os.path.exists(report.report_path):
+            raise HTTPException(status_code=404, detail="Report file not available yet.")
+        filename = os.path.basename(report.report_path)
+        return FileResponse(report.report_path, media_type="application/pdf", filename=filename)
+    finally:
+        db.close()
+
+
+@router.get("/reports/{report_id}")
+def reports_get(report_id: int) -> dict:
+    """Return metadata + status for one report (used by the frontend to poll generation progress)."""
+    db = SessionLocal()
+    try:
+        report = db.get(Report, report_id)
+        if report is None:
+            raise HTTPException(status_code=404, detail="Report not found.")
+        return _report_dto(report)
+    finally:
+        db.close()
+
+
 @router.post("/scenarios/trigger")
 def trigger_scenario(payload: ScenarioRequest) -> dict:
     """
@@ -170,7 +263,8 @@ async def websocket_readings(websocket: WebSocket) -> str | None:
     await websocket.accept()
     try:
         while True:
-            latest_reading = enrich_reading(simulator.generate())
+            # Run enrichment + persistence in a threadpool so SQL writes do not block the event loop.
+            latest_reading = await asyncio.to_thread(enrich_reading, simulator.generate())
             await websocket.send_json(latest_reading)
             await asyncio.sleep(3)
     except WebSocketDisconnect as e:
