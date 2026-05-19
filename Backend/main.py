@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 import uvicorn
 
-from api import models  # noqa: F401 — register ORM models before create_all runs
+#from api import models  # noqa: F401 — register ORM models before create_all runs
 from api.database import Base, engine
 from api.routes import router
 from reporting.generator import create_pending_report, generate_report

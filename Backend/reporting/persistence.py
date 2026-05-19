@@ -8,8 +8,8 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from Backend.api.database import SessionLocal
-from Backend.api.models import Alert, Analysis, AlertLevel, ComplianceStatus, Result
+from api.database import SessionLocal
+from api.models import Alert, Analysis, AlertLevel, ComplianceStatus, Result
 
 logger = logging.getLogger(__name__)
 
