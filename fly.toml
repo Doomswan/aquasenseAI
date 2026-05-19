@@ -1,0 +1,37 @@
+# fly.toml — AquaSense AI deployment config.
+# Adjust `app` to a unique name and `primary_region` to one near you before first deploy:
+#   fly platform regions      # list available regions
+#   fly launch --no-deploy --copy-config
+
+app = "aquasense-ai"
+primary_region = "lhr"
+
+[build]
+
+[env]
+  DATABASE_URL = "sqlite:////data/aquasense.db"
+  REPORTS_DIR = "/data/reports"
+
+[[mounts]]
+  source = "aquasense_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "15s"
+    method = "GET"
+    timeout = "2s"
+    path = "/ready"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory_mb = 512

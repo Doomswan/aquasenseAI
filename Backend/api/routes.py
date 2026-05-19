@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import itertools
 import os
 from collections import deque
 from datetime import datetime, timezone
@@ -30,16 +31,137 @@ detector = AnomalyDetector()
 detector.fit_from_uci_simulation()
 
 latest_reading: dict | None = None
-alert_history: deque[dict] = deque(maxlen=200)
+alert_history: deque[dict] = deque(maxlen=500)
+_alert_id_seq = itertools.count(1)
+
+# Human-facing parameter labels. The old monolithic frontend rendered these
+# strings directly in the alert feed; reusing them here keeps operator-facing
+# messages stable across the refactor.
+_PARAM_LABELS = {
+    "ph": "pH",
+    "cod": "COD",
+    "bod": "BOD",
+    "tss": "TSS",
+    "temperature": "Temp",
+    "toxicity": "Toxicity",
+}
+
+
+def _label(parameter: str) -> str:
+    """Return the operator-facing label for a parameter, falling back to the raw key."""
+    return _PARAM_LABELS.get(parameter, parameter)
+
+
+def _fmt_value(value) -> str:
+    """Format a numeric reading for display, mirroring the old frontend's toFixed(2)."""
+    try:
+        return f"{float(value):.2f}"
+    except (TypeError, ValueError):
+        return str(value)
+
+
+def _build_flat_alerts(
+    payload: dict,
+    compliance_result: dict,
+    anomaly_result: dict,
+    predictions: list[dict],
+) -> list[dict]:
+    """
+    Build flat, one-row-per-alert dicts from an enriched reading's analysis layers.
+
+    Emits one record per compliance violation, one per warning, one per breach
+    prediction, and one when the anomaly detector flags the reading. Each record
+    carries a monotonic id so clients can dedupe seamlessly across REST seed and
+    websocket deltas. Messages are formatted to match the strings the previous
+    frontend rendered, so operator-facing text is unchanged.
+    """
+    timestamp = payload.get("timestamp")
+    facility_id = payload.get("facility_id")
+    alerts: list[dict] = []
+
+    for violation in compliance_result.get("violations", []) or []:
+        parameter = violation.get("parameter")
+        value = violation.get("value")
+        limit = violation.get("limit")
+        alerts.append({
+            "id": next(_alert_id_seq),
+            "timestamp": timestamp,
+            "facility_id": facility_id,
+            "type": "VIOLATION",
+            "severity": "VIOLATION",
+            "parameter": parameter,
+            "message": f"{_label(parameter)} breached: {_fmt_value(value)} (limit: {limit})",
+            "value": value,
+            "limit": limit,
+            "minutes_until": None,
+        })
+
+    for warning in compliance_result.get("warnings", []) or []:
+        parameter = warning.get("parameter")
+        value = warning.get("value")
+        limit = warning.get("limit")
+        alerts.append({
+            "id": next(_alert_id_seq),
+            "timestamp": timestamp,
+            "facility_id": facility_id,
+            "type": "WARNING",
+            "severity": "WARNING",
+            "parameter": parameter,
+            "message": f"{_label(parameter)} approaching threshold: {_fmt_value(value)}",
+            "value": value,
+            "limit": limit,
+            "minutes_until": None,
+        })
+
+    for prediction in predictions or []:
+        parameter = prediction.get("parameter")
+        minutes_until = prediction.get("minutes_until_breach")
+        try:
+            minutes_str = f"{int(round(float(minutes_until)))}"
+        except (TypeError, ValueError):
+            minutes_str = "?"
+        alerts.append({
+            "id": next(_alert_id_seq),
+            "timestamp": timestamp,
+            "facility_id": facility_id,
+            "type": "PREDICTION",
+            "severity": "PREDICTION",
+            "parameter": parameter,
+            "message": f"{_label(parameter)} predicted breach in ~{minutes_str}min",
+            "value": prediction.get("current_value"),
+            "limit": prediction.get("limit"),
+            "minutes_until": minutes_until,
+        })
+
+    if anomaly_result.get("is_anomaly"):
+        driving = anomaly_result.get("driving_feature")
+        reason = anomaly_result.get("reason") or "Anomalous sensor pattern detected"
+        alerts.append({
+            "id": next(_alert_id_seq),
+            "timestamp": timestamp,
+            "facility_id": facility_id,
+            "type": "ANOMALY",
+            "severity": "ANOMALY",
+            "parameter": driving,
+            "message": reason,
+            "value": None,
+            "limit": None,
+            "minutes_until": None,
+        })
+
+    return alerts
 
 
 def enrich_reading(payload: dict) -> dict:
     """
     Runs a simulator reading through all analysis layers and returns an enriched payload.
 
-    Checks compliance, scores for anomalies, feeds the predictor, and appends to
-    alert history if any issue is detected. This is the central processing step that
-    every data path — REST and WebSocket — passes through before returning to the client.
+    Checks compliance, scores for anomalies, feeds the predictor, and appends any
+    triggered alerts to the persistent alert history as flat one-row-per-event
+    records. The same flat list is attached to the returned payload as `new_alerts`
+    so websocket clients receive canonical, dedupable alert events alongside the
+    enriched reading. This is the central processing step that every data path —
+    REST and WebSocket — passes through before returning to the client.
     """
     readings = payload["readings"]
     compliance_result = check_compliance(readings)
@@ -52,6 +174,11 @@ def enrich_reading(payload: dict) -> dict:
     if compliance_result["status"] != "VIOLATION" and not anomaly_result["is_anomaly"]:
         detector.add_to_buffer(readings, is_safe=True)
 
+    new_alerts = _build_flat_alerts(payload, compliance_result, anomaly_result, predictions)
+    # appendleft preserves newest-first order in the history deque.
+    for alert in new_alerts:
+        alert_history.appendleft(alert)
+
     enriched = {
         **payload,
         "compliance": compliance_result,
@@ -59,17 +186,8 @@ def enrich_reading(payload: dict) -> dict:
         "predictions": predictions,
         "risk_score": risk_score,
         "scenario_status": anomaly_manager.status,
+        "new_alerts": new_alerts,
     }
-
-    if compliance_result["status"] != "COMPLIANT" or anomaly_result["is_anomaly"] or predictions:
-        alert_history.appendleft({
-            "timestamp": payload["timestamp"],
-            "facility_id": payload["facility_id"],
-            "compliance_status": compliance_result["status"],
-            "anomaly": anomaly_result,
-            "predictions": predictions,
-            "risk_score": risk_score,
-        })
 
     # Persist before any websocket emission so reports reflect what the dashboard saw.
     # persist_reading swallows its own DB errors; this outer guard catches anything else

@@ -1,0 +1,38 @@
+.git
+.gitignore
+.github
+
+# Python
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.venv
+venv
+.pytest_cache
+.mypy_cache
+.ruff_cache
+
+# Node / Vite
+node_modules
+frontend/aquasenseAI/node_modules
+frontend/aquasenseAI/dist
+
+# Local DB and generated artifacts
+Backend/aquasense.db
+data/
+
+# Editor / OS / tooling
+.vscode
+.idea
+.DS_Store
+.claude
+
+# Env files (never bake secrets into images)
+.env
+.env.*
+
+# Docker / CI artifacts themselves
+Dockerfile
+.dockerignore
+fly.toml

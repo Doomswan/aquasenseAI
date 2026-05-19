@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -24,7 +25,8 @@ from reporting.schema import (
 logger = logging.getLogger(__name__)
 
 DEFAULT_FACILITY = "FACILITY_001"
-REPORTS_DIR = Path("data/reports")
+REPORTS_DIR = Path(os.getenv("REPORTS_DIR", "data/reports"))
+REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def _filename_for(facility_id: str, end: datetime) -> str:
