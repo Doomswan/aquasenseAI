@@ -69,10 +69,10 @@ def enrich_reading(payload: dict) -> dict:
     return enriched
 
 
-@router.get("/")
-def root() -> dict[str, str]:
-    """Returns a simple liveness message confirming the backend is running."""
-    return {"message": "Aquasense AI backend is running", "status": "ok"}
+# @router.get("/")
+# def root() -> dict[str, str]:
+#     """Returns a simple liveness message confirming the backend is running."""
+#     return {"message": "Aquasense AI backend is running", "status": "ok"}
 
 
 @router.get("/health")
