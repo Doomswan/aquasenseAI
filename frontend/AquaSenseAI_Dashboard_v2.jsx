@@ -173,6 +173,29 @@ function predictBreach(history, param) {
   return null;
 }
 
+const VALID_STATUSES = new Set(["COMPLIANT", "WARNING", "VIOLATION"]);
+
+function validateReadings(rawReadings, prevReadings) {
+  /*
+   * Filters one raw readings object against the CONSENT_LIMITS keys. Numeric finite
+   * values pass through; anything else (missing, null, NaN, string) is substituted
+   * with the previous tick's value and the field name is recorded in `stale` so the
+   * UI can flag it. Ensures one bad field never discards a whole payload.
+   */
+  const stale = [];
+  const clean = {};
+  for (const key of Object.keys(CONSENT_LIMITS)) {
+    const v = rawReadings?.[key];
+    if (typeof v === "number" && Number.isFinite(v)) {
+      clean[key] = v;
+    } else {
+      stale.push(key);
+      clean[key] = prevReadings?.[key];
+    }
+  }
+  return { clean, stale };
+}
+
 /* ───────────────────────────────────────────────
    DESIGN TOKENS
    ─────────────────────────────────────────────── */
@@ -228,9 +251,11 @@ function SensorChart({ data, param, prediction }) {
   if (info.max) yMax = Math.max(yMax, Math.ceil(info.max * 1.12));
   if (info.min != null) yMin = Math.min(yMin, Math.floor(info.min * 0.88));
   const current = data.length > 0 ? data[data.length - 1].readings[param] : 0;
-  const isViolation = (info.max && current > info.max) || (info.min != null && current < info.min);
+  const staleFields = data[data.length - 1]?._staleFields || [];
+  const isStale = staleFields.includes(param);
+  const isViolation = !isStale && ((info.max && current > info.max) || (info.min != null && current < info.min));
   const hasPrediction = prediction && prediction.minutesUntil != null;
-  const accent = isViolation ? C.red : hasPrediction ? C.amber : C.cyan;
+  const accent = isStale ? C.red : isViolation ? C.red : hasPrediction ? C.amber : C.cyan;
 
   return (
     <div style={{ background: C.surface, borderRadius: 14, border: `1px solid ${isViolation ? C.red : hasPrediction ? C.amber : C.border}`, padding: "16px 18px", position: "relative", overflow: "hidden", transition: "border-color 0.3s" }}>
@@ -241,7 +266,7 @@ function SensorChart({ data, param, prediction }) {
           {info.unit && <span style={{ fontSize: 10, color: C.textDim }}>{info.unit}</span>}
         </div>
         <span style={{ fontSize: 24, fontWeight: 800, color: accent, fontFamily: "'JetBrains Mono', monospace", fontVariantNumeric: "tabular-nums" }}>
-          {typeof current === "number" ? current.toFixed(param === "toxicity" ? 3 : 1) : "—"}
+          {isStale ? "ERR" : typeof current === "number" ? current.toFixed(param === "toxicity" ? 3 : 1) : "—"}
         </span>
       </div>
       {hasPrediction && (
@@ -266,14 +291,15 @@ function SensorChart({ data, param, prediction }) {
 }
 
 function AlertItem({ alert }) {
-  // Single alert row with a colour-coded icon: red for violations, amber for predictions, green for resolved.
+  // Single alert row, colour-coded by severity: red ✕ for violations, amber ⚠ for warnings, amber ⚡ for predictions, green ✓ for informational/recovery.
   const isV = alert.type === "VIOLATION";
+  const isW = alert.type === "WARNING";
   const isP = alert.type === "PREDICTION";
-  const color = isV ? C.red : isP ? C.amber : C.green;
-  const icon = isV ? "✕" : isP ? "⚡" : "✓";
+  const color = isV ? C.red : (isW || isP) ? C.amber : C.green;
+  const icon = isV ? "✕" : isW ? "⚠" : isP ? "⚡" : "✓";
   return (
     <div style={{ display: "flex", gap: 12, padding: "12px 14px", borderBottom: `1px solid ${C.border}`, alignItems: "flex-start", transition: "background 0.2s" }}>
-      <div style={{ width: 24, height: 24, borderRadius: 6, background: isV ? C.redGlow : isP ? C.amberGlow : C.greenGlow, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color, fontWeight: 700, flexShrink: 0 }}>{icon}</div>
+      <div style={{ width: 24, height: 24, borderRadius: 6, background: isV ? C.redGlow : (isW || isP) ? C.amberGlow : C.greenGlow, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color, fontWeight: 700, flexShrink: 0 }}>{icon}</div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 13, color: C.text, lineHeight: 1.5, fontFamily: "'JetBrains Mono', monospace" }}>{alert.message}</div>
         <div style={{ fontSize: 10, color: C.textDim, marginTop: 3, fontFamily: "'JetBrains Mono', monospace" }}>{alert.time}</div>
@@ -303,15 +329,23 @@ function ComplianceBanner({ status, violations, predictions }) {
   );
 }
 
+const CONNECTION_BADGE = {
+  connecting:   { color: C.amber, label: "Connecting" },
+  live:         { color: C.green, label: "Live" },
+  reconnecting: { color: C.amber, label: "Reconnecting" },
+  disconnected: { color: C.red,   label: "Disconnected" },
+  degraded:     { color: C.amber, label: "Degraded" },
+};
+
 function ConnectionBadge({ mode }) {
-  // Pulsing dot and label indicating whether data is arriving live via WebSocket or from the local simulator.
-  const isLive = mode === "websocket";
+  // Pulsing dot and label reflecting the websocket lifecycle state. Falls back to the "connecting" style for unknown modes.
+  const cfg = CONNECTION_BADGE[mode] || CONNECTION_BADGE.connecting;
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-        <div style={{ width: 7, height: 7, borderRadius: "50%", background: isLive ? C.green : C.amber, boxShadow: `0 0 8px ${isLive ? C.green : C.amber}`, animation: "pulse 2s infinite" }} />
-        <span style={{ fontSize: 11, color: isLive ? C.green : C.amber, fontWeight: 600, fontFamily: "'JetBrains Mono', monospace", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-          {isLive ? "Live" : "Simulated"}
+        <div style={{ width: 7, height: 7, borderRadius: "50%", background: cfg.color, boxShadow: `0 0 8px ${cfg.color}`, animation: "pulse 2s infinite" }} />
+        <span style={{ fontSize: 11, color: cfg.color, fontWeight: 600, fontFamily: "'JetBrains Mono', monospace", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+          {cfg.label}
         </span>
       </div>
       <span style={{ fontSize: 11, color: C.textDim, fontFamily: "'JetBrains Mono', monospace", fontVariantNumeric: "tabular-nums" }}>{new Date().toLocaleTimeString("en-GB")}</span>
@@ -325,10 +359,11 @@ function ConnectionBadge({ mode }) {
 export default function AquaSenseDashboard() {
   /*
    * Root dashboard component. Holds all live state — reading history, alerts,
-   * compliance status, breach predictions, risk score, and anomaly score. Attempts a
-   * WebSocket connection on mount and falls back to FallbackSimulator if the backend
-   * is unreachable. Scenario triggers POST to the backend when online and inject
-   * directly into the simulator when offline.
+   * compliance status, breach predictions, risk score, and anomaly score. Opens a
+   * persistent websocket to the backend and reconnects with exponential backoff on
+   * loss; the local simulator is no longer wired into the live data path and remains
+   * only as dead code for future reimplementation. Scenario triggers always POST to
+   * the backend and surface failures in the alert feed.
    */
   const [history, setHistory] = useState([]);
   const [alerts, setAlerts] = useState([]);
@@ -343,9 +378,17 @@ export default function AquaSenseDashboard() {
 
   const simulatorRef = useRef(null);
   const wsRef = useRef(null);
+  const reconnectAttemptsRef = useRef(0);
+  const reconnectTimerRef = useRef(null);
+  const lastModeRef = useRef("connecting");
+  const lastReadingsRef = useRef(null);
+  const lastAnomalyScoreRef = useRef(0);
 
   const WS_URL = "ws://localhost:8000/ws/readings";
   const API_URL = "http://localhost:8000";
+
+  const MAX_VISIBLE_ATTEMPTS = 5;
+  const MAX_RECONNECT_DELAY = 30000;
 
   const addAlert = useCallback((type, message) => {
     // Prepends a timestamped alert to the feed and caps the list at 50 entries.
@@ -355,25 +398,35 @@ export default function AquaSenseDashboard() {
 
   const processReading = useCallback((payload) => {
     /*
-     * Receives one sensor payload, appends it to rolling 150-reading history, and
-     * refreshes all derived state: compliance, breach predictions, risk score, anomaly
-     * score, and scenario status. Prefers backend-computed values when present and
-     * falls back to local computation for each field independently. Alert generation
-     * is sampled (warnings at 30%, predictions at 15%) to avoid flooding the feed.
+     * Validates one backend payload, appends it to the rolling 150-reading history, and
+     * refreshes derived state. Per-field validation substitutes the previous tick's
+     * value for any malformed reading and tags the payload with `_staleFields` so the
+     * UI can flag affected charts as ERR. Trusts backend-computed compliance, risk,
+     * anomaly, and predictions when their shapes look sound; otherwise falls back to
+     * local computation defensively. Drives the live ↔ degraded lifecycle transition
+     * from per-payload field health.
      */
     payload._localTime = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+    const { clean, stale } = validateReadings(payload.readings, lastReadingsRef.current);
+    payload.readings = clean;
+    payload._staleFields = stale;
+    lastReadingsRef.current = clean;
 
     setHistory((prev) => {
       const next = [...prev, payload].slice(-150);
 
-      // Use backend compliance if available, otherwise compute locally
-      const compliance = payload.compliance || localComplianceCheck(payload.readings);
+      // Only trust backend compliance if the status string is one of the three known values.
+      const backendCompliance = payload.compliance;
+      const compliance = (backendCompliance && VALID_STATUSES.has(backendCompliance.status))
+        ? backendCompliance
+        : localComplianceCheck(clean);
       setLatestCompliance(compliance);
 
-      // Use backend predictions if available, otherwise compute locally
+      // Trust backend predictions when present and well-formed; otherwise extrapolate locally.
       let preds = {};
-      if (payload.predictions && payload.predictions.length > 0) {
-        payload.predictions.forEach((p) => { preds[p.parameter] = p; });
+      if (Array.isArray(payload.predictions) && payload.predictions.length > 0) {
+        payload.predictions.forEach((p) => { if (p?.parameter) preds[p.parameter] = p; });
       } else {
         Object.keys(CONSENT_LIMITS).forEach((param) => {
           const pred = predictBreach(next, param);
@@ -382,97 +435,172 @@ export default function AquaSenseDashboard() {
       }
       setPredictions(preds);
 
-      // Use backend scores if available
-      setRiskScore(payload.risk_score != null ? Math.round(payload.risk_score) : localRiskScore(payload.readings));
-      setAnomalyScore(payload.anomaly?.score != null ? Math.round(payload.anomaly.score) : 0);
+      // Only trust finite numeric scores. Anomaly falls back to last known good rather than zero so a single bad payload doesn't blank the tile.
+      setRiskScore(Number.isFinite(payload.risk_score) ? Math.round(payload.risk_score) : localRiskScore(clean));
+      const rawAnomaly = payload.anomaly?.score;
+      const anomaly = Number.isFinite(rawAnomaly) ? Math.round(rawAnomaly) : lastAnomalyScoreRef.current;
+      lastAnomalyScoreRef.current = anomaly;
+      setAnomalyScore(anomaly);
       if (payload.scenario_status) setScenarioStatus(payload.scenario_status);
 
       setTotalReadings((t) => t + 1);
 
-      // Generate alerts
       if (compliance.violations?.length > 0) {
         compliance.violations.forEach((v) => {
-          addAlert("VIOLATION", `${CONSENT_LIMITS[v.parameter]?.label} breached: ${typeof v.value === 'number' ? v.value.toFixed(2) : v.value} (limit: ${v.limit})`);
+          addAlert("VIOLATION", `${CONSENT_LIMITS[v.parameter]?.label || v.parameter} breached: ${typeof v.value === "number" ? v.value.toFixed(2) : v.value} (limit: ${v.limit})`);
         });
       }
       if (compliance.warnings?.length > 0 && Math.random() < 0.3) {
         compliance.warnings.forEach((w) => {
-          addAlert("WARNING", `${CONSENT_LIMITS[w.parameter]?.label} approaching threshold: ${typeof w.value === 'number' ? w.value.toFixed(2) : w.value}`);
+          addAlert("WARNING", `${CONSENT_LIMITS[w.parameter]?.label || w.parameter} approaching threshold: ${typeof w.value === "number" ? w.value.toFixed(2) : w.value}`);
         });
       }
       Object.values(preds).forEach((p) => {
         if (Math.random() < 0.15) {
-          addAlert("PREDICTION", `${CONSENT_LIMITS[p.parameter]?.label} predicted breach in ~${p.minutesUntil}min`);
+          addAlert("PREDICTION", `${CONSENT_LIMITS[p.parameter]?.label || p.parameter} predicted breach in ~${p.minutesUntil}min`);
         }
       });
 
+      if (stale.length > 0) {
+        const labels = stale.map((k) => CONSENT_LIMITS[k]?.label || k).join(", ");
+        addAlert("VIOLATION", `Malformed reading: ${labels} — showing last known values`);
+      }
+
       return next;
     });
-  }, [addAlert]);
 
-  // ── WebSocket connection with fallback ──
-  useEffect(() => {
-    let fallbackInterval = null;
-
-    function connectWebSocket() {
-      // Opens the WebSocket and wires handlers; delegates to startFallback on any failure or close.
-      try {
-        const ws = new WebSocket(WS_URL);
-        wsRef.current = ws;
-
-        ws.onopen = () => setConnectionMode("websocket");
-
-        ws.onmessage = (event) => {
-          try {
-            const data = JSON.parse(event.data);
-            processReading(data);
-          } catch (e) { console.error("Parse error:", e); }
-        };
-
-        ws.onerror = () => startFallback();
-        ws.onclose = () => startFallback();
-      } catch (e) {
-        startFallback();
+    // live ↔ degraded transitions are driven purely by per-payload field health.
+    if (lastModeRef.current === "live" || lastModeRef.current === "degraded") {
+      const nextMode = stale.length > 0 ? "degraded" : "live";
+      if (lastModeRef.current !== nextMode) {
+        lastModeRef.current = nextMode;
+        setConnectionMode(nextMode);
       }
     }
+  }, [addAlert]);
 
-    function startFallback() {
-      // Starts the simulator interval if one isn't already running; guards against double-start on repeated WS errors.
-      if (fallbackInterval) return;
-      setConnectionMode("fallback");
-      if (!simulatorRef.current) simulatorRef.current = new FallbackSimulator();
-      fallbackInterval = setInterval(() => {
-        const reading = simulatorRef.current.generate();
-        processReading(reading);
-      }, 2500);
+  // ── WebSocket connection with exponential-backoff reconnect ──
+  useEffect(() => {
+    /*
+     * Maintains one websocket to the backend. Any close or error schedules a reconnect
+     * with exponential backoff capped at 30s; we never spin up the local simulator
+     * automatically, so disconnects are surfaced honestly. After MAX_VISIBLE_ATTEMPTS
+     * consecutive failures the badge flips to "disconnected" but the loop keeps
+     * retrying so recovery is automatic once the backend returns.
+     */
+    let cancelled = false;
+
+    function setMode(next) {
+      if (lastModeRef.current === next) return false;
+      lastModeRef.current = next;
+      setConnectionMode(next);
+      return true;
     }
 
-    connectWebSocket();
+    function connect() {
+      if (cancelled) return;
+      let ws;
+      try {
+        ws = new WebSocket(WS_URL);
+      } catch (e) {
+        console.error("Websocket constructor failed:", e);
+        scheduleReconnect();
+        return;
+      }
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        if (cancelled) return;
+        const wasAway = reconnectAttemptsRef.current > 0;
+        reconnectAttemptsRef.current = 0;
+        if (reconnectTimerRef.current) {
+          clearTimeout(reconnectTimerRef.current);
+          reconnectTimerRef.current = null;
+        }
+        const transitioned = setMode("live");
+        if (wasAway && transitioned) addAlert("INFO", "Websocket reconnected — live data resumed");
+      };
+
+      ws.onmessage = (event) => {
+        let data;
+        try {
+          data = JSON.parse(event.data);
+        } catch (e) {
+          console.error("Parse error:", e);
+          addAlert("VIOLATION", "Malformed JSON payload received");
+          // Briefly mark the stream as degraded; the next clean payload will restore live.
+          if (lastModeRef.current === "live") setMode("degraded");
+          return;
+        }
+        processReading(data);
+      };
+
+      // onerror fires before onclose for socket-level failures; onclose handles the reconnect.
+      ws.onerror = () => { /* handled via onclose */ };
+
+      ws.onclose = () => {
+        if (cancelled) return;
+        scheduleReconnect();
+      };
+    }
+
+    function scheduleReconnect() {
+      if (cancelled || reconnectTimerRef.current) return;
+      const attempts = reconnectAttemptsRef.current;
+      // Jitter ±150ms to avoid synchronised reconnects across multiple tabs.
+      const delay = Math.min(MAX_RECONNECT_DELAY, 1000 * 2 ** attempts) + (Math.random() - 0.5) * 300;
+      reconnectAttemptsRef.current = attempts + 1;
+
+      const nextMode = reconnectAttemptsRef.current > MAX_VISIBLE_ATTEMPTS ? "disconnected" : "reconnecting";
+      const transitioned = setMode(nextMode);
+      if (transitioned) {
+        if (nextMode === "reconnecting") addAlert("WARNING", "Websocket disconnected — reconnecting");
+        else if (nextMode === "disconnected") addAlert("VIOLATION", "Websocket disconnected — backend unreachable");
+      }
+
+      reconnectTimerRef.current = setTimeout(() => {
+        reconnectTimerRef.current = null;
+        connect();
+      }, Math.max(0, delay));
+    }
+
+    connect();
 
     return () => {
-      if (wsRef.current) wsRef.current.close();
-      if (fallbackInterval) clearInterval(fallbackInterval);
+      cancelled = true;
+      if (reconnectTimerRef.current) {
+        clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
+      if (wsRef.current) {
+        wsRef.current.onopen = null;
+        wsRef.current.onmessage = null;
+        wsRef.current.onerror = null;
+        wsRef.current.onclose = null;
+        try { wsRef.current.close(); } catch (e) { /* ignore */ }
+        wsRef.current = null;
+      }
     };
-  }, [processReading]);
+  }, [processReading, addAlert]);
 
   // ── Trigger scenario via REST ──
   const triggerScenario = async (type) => {
     /*
-     * POSTs a scenario trigger to the backend. If the backend is unreachable, injects
-     * the scenario directly into the local simulator so demos work without a running server.
+     * POSTs a scenario trigger to the backend. On network failure or a non-2xx response
+     * logs the failure and surfaces it in the alert feed. The local simulator path is
+     * no longer wired into the live stream, so injecting into it would have no visible
+     * effect — kept as dead code for future reimplementation.
      */
     try {
-      await fetch(`${API_URL}/scenarios/trigger`, {
+      const res = await fetch(`${API_URL}/scenarios/trigger`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ scenario_type: type }),
       });
+      if (!res.ok) addAlert("WARNING", `Scenario trigger failed: ${type} (HTTP ${res.status})`);
     } catch (e) {
-      // If backend is down, trigger fallback anomaly
-      if (simulatorRef.current) {
-        simulatorRef.current.anomalyType = type;
-        simulatorRef.current.anomalyCountdown = type === "sudden_dump" ? 4 : 18;
-      }
+      console.error("Scenario trigger failed:", e);
+      addAlert("WARNING", "Scenario trigger failed: backend unreachable");
     }
   };
 
