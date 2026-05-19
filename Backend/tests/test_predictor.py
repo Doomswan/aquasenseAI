@@ -1,8 +1,8 @@
 import time
 import unittest
 
-from Backend.ML1.compliance import check_compliance
-from Backend.ML1.predictor import BreachPredictor
+from ML1.compliance import check_compliance
+from ML1.predictor import BreachPredictor
 
 
 class BreachPredictorTestCase(unittest.TestCase):

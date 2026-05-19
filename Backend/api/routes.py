@@ -9,17 +9,17 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, BackgroundTasks, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse
 
-from Backend.ML1.compliance import check_compliance
-from Backend.ML1.predictor import BreachPredictor
-from Backend.api.database import SessionLocal
-from Backend.api.models import Report, ReportStatus
-from Backend.api.schemas import ComplianceRequest, PredictionRequest, ScenarioRequest
-from Backend.api.temp import html, html2
-from Backend.reporting.generator import create_pending_report, generate_report
-from Backend.reporting.persistence import persist_reading
-from Backend.services.pipeline import ProcessingPipeline
-from Backend.simulator.generator import WastewaterSimulator
-from Backend.simulator.scenarios import AnomalyManager, SCENARIO_TYPES
+from ML1.compliance import check_compliance
+from ML1.predictor import BreachPredictor
+from api.database import SessionLocal
+from api.models import Report, ReportStatus
+from api.schemas import ComplianceRequest, PredictionRequest, ScenarioRequest
+from api.temp import html, html2
+from reporting.generator import create_pending_report, generate_report
+from reporting.persistence import persist_reading
+from services.pipeline import ProcessingPipeline
+from simulator.generator import WastewaterSimulator
+from simulator.scenarios import AnomalyManager, SCENARIO_TYPES
 
 
 router = APIRouter()

@@ -400,7 +400,7 @@ export default function AquaSenseDashboard() {
   // ── WebSocket connection with exponential-backoff reconnect ──
   useEffect(() => {
     /*
-     * Maintains one websocket to the backend. Any close or error schedules a reconnect
+     * Maintains one websocket to the  Any close or error schedules a reconnect
      * with exponential backoff capped at 30s; we never spin up the local simulator
      * automatically, so disconnects are surfaced honestly. After MAX_VISIBLE_ATTEMPTS
      * consecutive failures the badge flips to "disconnected" but the loop keeps
@@ -504,7 +504,7 @@ export default function AquaSenseDashboard() {
   // ── Trigger scenario via REST ──
   const triggerScenario = async (type) => {
     /*
-     * POSTs a scenario trigger to the backend. On network failure or a non-2xx response
+     * POSTs a scenario trigger to the  On network failure or a non-2xx response
      * logs the failure and surfaces it in the alert feed. The local simulator path is
      * no longer wired into the live stream, so injecting into it would have no visible
      * effect — kept as dead code for future reimplementation.

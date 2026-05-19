@@ -11,10 +11,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from Backend.api import models  # noqa: F401 - register ORM models before create_all runs
-from Backend.api.database import Base, engine
-from Backend.api.routes import router
-from Backend.reporting.generator import create_pending_report, generate_report
+# noqa: F401 - register ORM models before create_all runs
+from api.database import Base, engine
+from api.routes import router
+from reporting.generator import create_pending_report, generate_report
 
 logger = logging.getLogger(__name__)
 
@@ -87,4 +87,4 @@ if _DIST.exists():
 
 
 if __name__ == "__main__":
-    uvicorn.run("Backend.main:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

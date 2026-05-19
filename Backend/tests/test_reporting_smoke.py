@@ -10,13 +10,13 @@ from unittest.mock import patch
 import pytest
 from fastapi.testclient import TestClient
 
-from Backend.api.database import SessionLocal
-from Backend.api.models import Alert, Analysis, Report, ReportStatus, Result
-from Backend.api.routes import enrich_reading
-from Backend.main import app
-from Backend.reporting.generator import create_pending_report, generate_report
-from Backend.simulator.generator import WastewaterSimulator
-from Backend.simulator.scenarios import AnomalyManager
+from api.database import SessionLocal
+from api.models import Alert, Analysis, Report, ReportStatus, Result
+from api.routes import enrich_reading
+from main import app
+from reporting.generator import create_pending_report, generate_report
+from simulator.generator import WastewaterSimulator
+from simulator.scenarios import AnomalyManager
 
 
 def _wipe_reporting_tables():
@@ -53,7 +53,7 @@ def test_persistence_failure_does_not_crash_ingestion():
     """A SQL error inside persist_reading is swallowed; ingestion continues and returns the enriched payload."""
     _wipe_reporting_tables()
     sim = WastewaterSimulator(facility_id="FACILITY_001", seed=11)
-    with patch("Backend.api.routes.persist_reading", side_effect=RuntimeError("boom")):
+    with patch("api.routes.persist_reading", side_effect=RuntimeError("boom")):
         enriched = enrich_reading(sim.generate())
     assert "compliance" in enriched
     assert "anomaly" in enriched
@@ -90,7 +90,7 @@ def test_generate_report_failure_marks_row_failed():
 
     report_id = create_pending_report(window_hours=24)
 
-    with patch("Backend.reporting.generator.render_pdf", side_effect=RuntimeError("pdf went bang")):
+    with patch("reporting.generator.render_pdf", side_effect=RuntimeError("pdf went bang")):
         generate_report(report_id)
 
     db = SessionLocal()

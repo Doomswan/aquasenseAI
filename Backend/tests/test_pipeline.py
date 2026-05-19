@@ -1,7 +1,7 @@
 import unittest
 
-from Backend.simulator import WastewaterSimulator
-from Backend.services.pipeline import ProcessingPipeline
+from simulator import WastewaterSimulator
+from services.pipeline import ProcessingPipeline
 
 
 class ProcessingPipelineTestCase(unittest.TestCase):
