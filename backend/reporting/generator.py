@@ -7,7 +7,6 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-<<<<<<< HEAD:Backend/reporting/generator.py
 from api.database import SessionLocal
 from api.models import Report, ReportStatus, Result
 from reporting.aggregation import aggregate_window
@@ -16,16 +15,6 @@ from reporting.pdf import render_pdf
 from reporting.repositories import AlertRepository, ReadingRepository
 from reporting.risk import compute_risk
 from reporting.schema import (
-=======
-from backend.api.database import SessionLocal
-from backend.api.models import Report, ReportStatus, Result
-from backend.reporting.aggregation import aggregate_window
-from backend.reporting.charts import render_hero_chart
-from backend.reporting.pdf import render_pdf
-from backend.reporting.repositories import AlertRepository, ReadingRepository
-from backend.reporting.risk import compute_risk
-from backend.reporting.schema import (
->>>>>>> 4614cf521b8516070bebd6b6371fcb957b7e09e8:backend/reporting/generator.py
     ComplianceReport,
     ExecutiveSummary,
     ReportMetadata,

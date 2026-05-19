@@ -1,1 +1,0 @@
-"""AquaSense AI backend package."""

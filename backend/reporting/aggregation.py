@@ -7,11 +7,7 @@ from typing import Optional
 
 from pydantic import BaseModel
 
-<<<<<<< HEAD:Backend/reporting/aggregation.py
 from reporting.repositories import ReadingRow
-=======
-from backend.reporting.repositories import ReadingRow
->>>>>>> 4614cf521b8516070bebd6b6371fcb957b7e09e8:backend/reporting/aggregation.py
 
 PARAMETERS = ("ph", "cod", "bod", "tss", "temperature", "toxicity")
 

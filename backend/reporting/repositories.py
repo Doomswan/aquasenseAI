@@ -8,11 +8,7 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
-<<<<<<< HEAD:Backend/reporting/repositories.py
 from api.models import Alert, Analysis, Result
-=======
-from backend.api.models import Alert, Analysis, Result
->>>>>>> 4614cf521b8516070bebd6b6371fcb957b7e09e8:backend/reporting/repositories.py
 
 
 @dataclass

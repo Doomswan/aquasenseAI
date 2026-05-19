@@ -16,11 +16,7 @@ import numpy as np
 from sklearn.ensemble import IsolationForest
 from sklearn.preprocessing import StandardScaler
 
-<<<<<<< HEAD:Backend/ML1/anomaly.py
 from simulator.calibration import get_baselines
-=======
-from backend.simulator.calibration import get_baselines
->>>>>>> 4614cf521b8516070bebd6b6371fcb957b7e09e8:backend/ML1/anomaly.py
 
 logger = logging.getLogger(__name__)
 
