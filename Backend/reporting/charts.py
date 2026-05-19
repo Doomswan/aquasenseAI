@@ -1,20 +1,25 @@
-"""Hero chart renderer — one matplotlib PNG embedded into the PDF."""
+"""Hero chart renderer - one matplotlib PNG embedded into the PDF."""
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Optional
+
+_MPL_CONFIG_DIR = Path(__file__).resolve().parents[2] / "data" / ".matplotlib"
+_MPL_CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+os.environ.setdefault("MPLCONFIGDIR", str(_MPL_CONFIG_DIR))
 
 import matplotlib
 
 # Use the non-interactive Agg backend; we never open a GUI window from the server.
 matplotlib.use("Agg")
 
-import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
+import matplotlib.pyplot as plt
 
-from Backend.simulator.calibration import get_consent_limits
 from Backend.reporting.repositories import ReadingRow
+from Backend.simulator.calibration import get_consent_limits
 
 
 DARK_BG = "#0f172a"
@@ -22,9 +27,16 @@ PANEL_BG = "#1e293b"
 LINE_COLOR = "#38bdf8"
 WARNING_COLOR = "#f59e0b"
 LEGAL_COLOR = "#ef4444"
-BREACH_FILL = "#7f1d1d"
 TEXT_COLOR = "#e2e8f0"
 GRID_COLOR = "#334155"
+PARAMETER_COLORS = {
+    "ph": "#38bdf8",
+    "cod": "#f97316",
+    "bod": "#a78bfa",
+    "tss": "#22c55e",
+    "temperature": "#facc15",
+    "toxicity": "#f43f5e",
+}
 
 
 CONSENT_LIMITS = get_consent_limits()
@@ -32,9 +44,9 @@ WARNING_FACTOR = 0.85
 
 
 def _series_for(rows: list[ReadingRow], parameter: str) -> tuple[list, list]:
-    """Pull the timestamp + value series for one parameter, dropping rows where the value is missing."""
+    """Pull the timestamp + value series for one parameter, dropping missing values."""
     pairs = [(row.timestamp, getattr(row, parameter)) for row in rows]
-    pairs = [(t, v) for t, v in pairs if v is not None]
+    pairs = [(timestamp, value) for timestamp, value in pairs if value is not None]
     if not pairs:
         return [], []
     times, values = zip(*pairs)
@@ -47,65 +59,75 @@ def render_hero_chart(
     output_path: Path,
 ) -> Path:
     """
-    Render the highest-risk parameter over the window as a single dark-themed PNG.
+    Render all monitored parameters over the window as a dark-themed PNG.
 
-    Draws the live value line, legal upper/lower thresholds, the warning band, and small markers
-    at violation timestamps. Falls back to pH if no parameter is supplied since pH is the only
-    parameter with both an upper and lower limit and so always has meaningful overlays.
+    Each parameter gets its own panel so units with very different scales do not hide
+    each other. The optional `parameter` argument highlights the highest-risk panel.
     """
-    target = parameter if parameter in CONSENT_LIMITS else "ph"
-    times, values = _series_for(rows, target)
+    highlighted = parameter if parameter in CONSENT_LIMITS else None
 
-    fig, ax = plt.subplots(figsize=(11, 4.5), dpi=140)
+    fig, axes = plt.subplots(3, 2, figsize=(11, 8), dpi=140, sharex=True)
     fig.patch.set_facecolor(DARK_BG)
-    ax.set_facecolor(PANEL_BG)
+    any_values = False
 
-    limits = CONSENT_LIMITS.get(target, {})
-    max_limit = limits.get("max")
-    min_limit = limits.get("min")
-    unit = limits.get("unit", "")
+    for ax, target in zip(axes.flatten(), CONSENT_LIMITS.keys()):
+        ax.set_facecolor(PANEL_BG)
+        times, values = _series_for(rows, target)
+        limits = CONSENT_LIMITS.get(target, {})
+        max_limit = limits.get("max")
+        min_limit = limits.get("min")
+        unit = limits.get("unit", "")
+        line_color = PARAMETER_COLORS.get(target, LINE_COLOR)
 
-    if times and values:
-        ax.plot(times, values, color=LINE_COLOR, linewidth=2.0, label=f"{target.upper()} reading")
+        if times and values:
+            any_values = True
+            ax.plot(times, values, color=line_color, linewidth=1.8)
 
-        if max_limit is not None:
-            warning_level = max_limit * WARNING_FACTOR
-            ax.axhspan(warning_level, max_limit, facecolor=WARNING_COLOR, alpha=0.12, label="warning band")
-            ax.axhline(max_limit, color=LEGAL_COLOR, linestyle="--", linewidth=1.2, label=f"legal max ({max_limit}{unit})")
-            top = max(max(values), max_limit * 1.05)
-            ax.axhspan(max_limit, top, facecolor=BREACH_FILL, alpha=0.18)
+            if max_limit is not None:
+                warning_level = max_limit * WARNING_FACTOR
+                ax.axhspan(warning_level, max_limit, facecolor=WARNING_COLOR, alpha=0.10)
+                ax.axhline(max_limit, color=LEGAL_COLOR, linestyle="--", linewidth=1.0)
 
-        if min_limit is not None:
-            ax.axhline(min_limit, color=LEGAL_COLOR, linestyle="--", linewidth=1.2, label=f"legal min ({min_limit}{unit})")
+            if min_limit is not None:
+                ax.axhline(min_limit, color=LEGAL_COLOR, linestyle="--", linewidth=1.0)
 
-        breach_times = []
-        breach_values = []
-        for t, v in zip(times, values):
-            if (max_limit is not None and v > max_limit) or (min_limit is not None and v < min_limit):
-                breach_times.append(t)
-                breach_values.append(v)
-        if breach_times:
-            ax.scatter(breach_times, breach_values, color=LEGAL_COLOR, s=40, zorder=5, label="breach")
+            breach_times = []
+            breach_values = []
+            for timestamp, value in zip(times, values):
+                if (max_limit is not None and value > max_limit) or (min_limit is not None and value < min_limit):
+                    breach_times.append(timestamp)
+                    breach_values.append(value)
+            if breach_times:
+                ax.scatter(breach_times, breach_values, color=LEGAL_COLOR, s=20, zorder=5)
+        else:
+            ax.text(0.5, 0.5, "No readings", ha="center", va="center",
+                    transform=ax.transAxes, color=TEXT_COLOR, fontsize=10)
 
+        title = target.upper()
+        if highlighted == target:
+            title = f"{title} *"
+            for spine in ax.spines.values():
+                spine.set_color(WARNING_COLOR)
+                spine.set_linewidth(1.4)
+        else:
+            for spine in ax.spines.values():
+                spine.set_color(GRID_COLOR)
+
+        ax.set_title(title, color=TEXT_COLOR, fontsize=10, pad=6)
+        ax.set_ylabel(unit or target, color=TEXT_COLOR, fontsize=8)
+        ax.tick_params(colors=TEXT_COLOR, labelsize=8)
+        ax.grid(True, color=GRID_COLOR, linewidth=0.4, alpha=0.55)
         ax.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M"))
-        fig.autofmt_xdate()
-    else:
-        ax.text(0.5, 0.5, "No readings in window", ha="center", va="center",
-                transform=ax.transAxes, color=TEXT_COLOR, fontsize=14)
 
-    ax.set_title(f"{target.upper()} over reporting window", color=TEXT_COLOR, fontsize=14, pad=12)
-    ax.set_ylabel(f"{target} ({unit})" if unit else target, color=TEXT_COLOR)
-    ax.tick_params(colors=TEXT_COLOR)
-    for spine in ax.spines.values():
-        spine.set_color(GRID_COLOR)
-    ax.grid(True, color=GRID_COLOR, linewidth=0.5, alpha=0.6)
+    if not any_values:
+        fig.text(0.5, 0.5, "No readings in reporting window", ha="center", va="center",
+                 color=TEXT_COLOR, fontsize=14)
 
-    legend = ax.legend(loc="upper right", facecolor=PANEL_BG, edgecolor=GRID_COLOR, labelcolor=TEXT_COLOR, fontsize=9)
-    if legend:
-        legend.get_frame().set_alpha(0.9)
+    fig.suptitle("All monitored parameters over reporting window", color=TEXT_COLOR, fontsize=14)
+    fig.autofmt_xdate(rotation=20)
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0, 1, 0.96))
     fig.savefig(output_path, facecolor=fig.get_facecolor(), bbox_inches="tight")
     plt.close(fig)
 

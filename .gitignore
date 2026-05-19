@@ -9,4 +9,5 @@ frontend/*.json
 frontend/*.js
 *.db
 data/reports/
+data/.matplotlib/
 .claude/

@@ -22,7 +22,7 @@ const CONSENT_LIMITS = {
 };
 
 /* ───────────────────────────────────────────────
-   FALLBACK SIMULATOR (runs when backend is offline)
+   LOCAL FALLBACK CALCULATIONS
    ─────────────────────────────────────────────── */
 function localComplianceCheck(r) {
   /*
@@ -285,6 +285,7 @@ export default function AquaSenseDashboard() {
   const [scenarioStatus, setScenarioStatus] = useState({ is_active: false });
   const [activePage, setActivePage] = useState("dashboard");
   const [reportState, setReportState] = useState({ status: "idle", id: null, error: null });
+  const [isCompact, setIsCompact] = useState(false);
   const reportPollRef = useRef(null);
 
   const wsRef = useRef(null);
@@ -299,6 +300,13 @@ export default function AquaSenseDashboard() {
 
   const MAX_VISIBLE_ATTEMPTS = 5;
   const MAX_RECONNECT_DELAY = 30000;
+
+  useEffect(() => {
+    const updateLayout = () => setIsCompact(window.innerWidth < 920);
+    updateLayout();
+    window.addEventListener("resize", updateLayout);
+    return () => window.removeEventListener("resize", updateLayout);
+  }, []);
 
   const addAlert = useCallback((type, message) => {
     // Prepends a timestamped alert to the feed and caps the list at 50 entries.
@@ -565,13 +573,13 @@ export default function AquaSenseDashboard() {
   const predictionsList = Object.values(predictions);
 
   return (
-    <div style={{ fontFamily: "'JetBrains Mono', 'SF Mono', 'Fira Code', monospace", background: C.bg, color: C.text, minHeight: "100vh", display: "flex" }}>
+    <div style={{ fontFamily: "'JetBrains Mono', 'SF Mono', 'Fira Code', monospace", background: C.bg, color: C.text, minHeight: "100vh", display: "flex", flexDirection: isCompact ? "column" : "row" }}>
       <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
       {/* ── SIDEBAR ── */}
-      <div style={{ width: 230, background: C.surface, borderRight: `1px solid ${C.border}`, display: "flex", flexDirection: "column", flexShrink: 0 }}>
+      <div style={{ width: isCompact ? "100%" : 230, background: C.surface, borderRight: isCompact ? "none" : `1px solid ${C.border}`, borderBottom: isCompact ? `1px solid ${C.border}` : "none", display: "flex", flexDirection: isCompact ? "row" : "column", flexWrap: isCompact ? "wrap" : "nowrap", flexShrink: 0, position: isCompact ? "sticky" : "static", top: 0, zIndex: 10 }}>
         {/* Logo */}
-        <div style={{ padding: "22px 20px 20px", borderBottom: `1px solid ${C.border}` }}>
+        <div style={{ padding: isCompact ? "12px 14px" : "22px 20px 20px", borderBottom: isCompact ? "none" : `1px solid ${C.border}`, borderRight: isCompact ? `1px solid ${C.border}` : "none", flexShrink: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <div style={{ width: 36, height: 36, borderRadius: 10, background: `linear-gradient(135deg, ${C.cyan}, #0891B2)`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, fontWeight: 800, color: "#fff", boxShadow: `0 0 20px ${C.cyanGlow}` }}>A</div>
             <div>
@@ -582,7 +590,7 @@ export default function AquaSenseDashboard() {
         </div>
 
         {/* Nav */}
-        <nav style={{ padding: "14px 10px", flex: 1 }}>
+        <nav style={{ padding: isCompact ? "10px" : "14px 10px", flex: 1, display: isCompact ? "flex" : "block", gap: isCompact ? 6 : 0, overflowX: isCompact ? "auto" : "visible", minWidth: 0 }}>
           {[
             { id: "dashboard", icon: "◉", label: "Live monitoring" },
             { id: "alerts", icon: "△", label: "Alerts", badge: activeAlerts },
@@ -590,10 +598,10 @@ export default function AquaSenseDashboard() {
             { id: "scenarios", icon: "⬡", label: "Scenarios" },
           ].map((item) => (
             <button key={item.id} onClick={() => setActivePage(item.id)} style={{
-              display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "10px 12px", borderRadius: 8, border: "none", cursor: "pointer", marginBottom: 3,
+              display: "flex", alignItems: "center", gap: 10, width: isCompact ? "auto" : "100%", flex: isCompact ? "0 0 auto" : "initial", padding: "10px 12px", borderRadius: 8, border: "none", cursor: "pointer", marginBottom: isCompact ? 0 : 3,
               background: activePage === item.id ? C.surfaceHover : "transparent",
               color: activePage === item.id ? C.text : C.textMuted,
-              fontSize: 12, fontWeight: activePage === item.id ? 700 : 500, textAlign: "left", fontFamily: "inherit", transition: "all 0.15s",
+              fontSize: 12, fontWeight: activePage === item.id ? 700 : 500, textAlign: "left", fontFamily: "inherit", transition: "all 0.15s", whiteSpace: "nowrap",
             }}>
               <span style={{ fontSize: 14, opacity: activePage === item.id ? 1 : 0.5 }}>{item.icon}</span>
               <span style={{ flex: 1 }}>{item.label}</span>
@@ -603,15 +611,15 @@ export default function AquaSenseDashboard() {
         </nav>
 
         {/* Scenario Controls */}
-        <div style={{ padding: "14px 14px 8px", borderTop: `1px solid ${C.border}` }}>
-          <div style={{ fontSize: 10, color: C.textDim, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10, fontWeight: 600 }}>Trigger Scenario</div>
+        <div style={{ padding: isCompact ? "10px 12px" : "14px 14px 8px", borderTop: `1px solid ${C.border}`, width: isCompact ? "100%" : "auto", display: isCompact ? "flex" : "block", alignItems: isCompact ? "center" : "stretch", gap: isCompact ? 8 : 0, flexWrap: "wrap" }}>
+          <div style={{ fontSize: 10, color: C.textDim, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: isCompact ? 0 : 10, fontWeight: 600, flex: isCompact ? "0 0 auto" : "initial" }}>Trigger Scenario</div>
           {[
             { type: "sudden_dump", label: "Sudden Dump", color: C.red },
             { type: "gradual_leak", label: "Gradual Leak", color: C.amber },
             { type: "sensor_drift", label: "Sensor Drift", color: C.purple },
           ].map((s) => (
             <button key={s.type} onClick={() => triggerScenario(s.type)} style={{
-              width: "100%", padding: "7px 10px", marginBottom: 4, borderRadius: 6, border: `1px solid ${s.color}33`, background: `${s.color}11`, color: s.color,
+              width: isCompact ? "auto" : "100%", padding: "7px 10px", marginBottom: isCompact ? 0 : 4, borderRadius: 6, border: `1px solid ${s.color}33`, background: `${s.color}11`, color: s.color,
               fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", textAlign: "left", transition: "all 0.15s",
             }}>
               ▸ {s.label}
@@ -625,7 +633,7 @@ export default function AquaSenseDashboard() {
         </div>
 
         {/* Facility Info */}
-        <div style={{ padding: "14px 20px 18px", borderTop: `1px solid ${C.border}` }}>
+        <div style={{ padding: "14px 20px 18px", borderTop: `1px solid ${C.border}`, display: isCompact ? "none" : "block" }}>
           <div style={{ fontSize: 10, color: C.textDim, marginBottom: 5 }}>Facility</div>
           <div style={{ fontSize: 13, color: C.text, fontWeight: 700 }}>Meridian Industrial</div>
           <div style={{ fontSize: 10, color: C.textMuted }}>TWU/2024/0847</div>
@@ -635,7 +643,7 @@ export default function AquaSenseDashboard() {
       {/* ── MAIN CONTENT ── */}
       <div style={{ flex: 1, overflow: "auto", minWidth: 0 }}>
         {/* Topbar */}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 28px", borderBottom: `1px solid ${C.border}`, background: C.surface }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: isCompact ? "14px 16px" : "16px 28px", borderBottom: `1px solid ${C.border}`, background: C.surface, gap: 12, flexWrap: "wrap" }}>
           <div>
             <h1 style={{ fontSize: 17, fontWeight: 800, margin: 0, color: C.text, letterSpacing: "-0.01em" }}>Live Monitoring</h1>
             <p style={{ fontSize: 11, color: C.textMuted, margin: 0, marginTop: 2 }}>Section 82 — Water Industry Act 1991</p>
@@ -643,7 +651,7 @@ export default function AquaSenseDashboard() {
           <ConnectionBadge mode={connectionMode} />
         </div>
 
-        <div style={{ padding: "22px 28px" }}>
+        <div style={{ padding: isCompact ? "16px" : "22px 28px" }}>
           {/* Compliance Banner */}
           <ComplianceBanner status={latestCompliance.status} violations={latestCompliance.violations} predictions={predictionsList} />
 
@@ -656,7 +664,7 @@ export default function AquaSenseDashboard() {
           </div>
 
           {/* Sensor Charts */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 14, marginBottom: 22 }}>
+          <div style={{ display: "grid", gridTemplateColumns: `repeat(auto-fit, minmax(${isCompact ? 240 : 300}px, 1fr))`, gap: 14, marginBottom: 22 }}>
             {Object.keys(CONSENT_LIMITS).map((param) => (
               <SensorChart key={param} data={history} param={param} prediction={predictions[param] || null} />
             ))}

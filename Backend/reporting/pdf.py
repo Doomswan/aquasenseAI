@@ -208,23 +208,72 @@ def _risk_block(report: ComplianceReport, styles) -> list:
 
 
 def _chart_block(report: ComplianceReport, styles) -> list:
-    """Embed the hero chart full-width with a caption identifying the parameter."""
+    """Embed the all-parameter chart full-width with a short legend caption."""
     if not report.hero_chart_path:
         return [
             Paragraph("Hero chart", styles["h2"]),
             Paragraph("Chart unavailable for this report.", styles["muted"]),
         ]
-    image = Image(report.hero_chart_path, width=180 * mm, height=75 * mm)
+    image = Image(report.hero_chart_path, width=180 * mm, height=118 * mm)
     image.hAlign = "CENTER"
     caption = (
-        f"Parameter shown: {(report.risk_summary.highest_risk_parameter or 'ph').upper()}. "
-        f"Dashed lines mark legal consent limits; amber band shows the warning zone."
+        "All monitored parameters are shown. Dashed red lines mark legal consent limits; "
+        "amber bands show warning zones. A starred panel marks the highest-risk parameter when available."
     )
     return [
         Paragraph("Reporting window", styles["h2"]),
         image,
         Spacer(1, 3 * mm),
         Paragraph(caption, styles["muted"]),
+    ]
+
+
+def _parameter_summary_block(report: ComplianceReport, styles) -> list:
+    """Build a compact all-parameter min/mean/max table for the reporting window."""
+    labels = {
+        "ph": "pH",
+        "cod": "COD",
+        "bod": "BOD",
+        "tss": "TSS",
+        "temperature": "Temperature",
+        "toxicity": "Toxicity",
+    }
+
+    def fmt(value) -> str:
+        return "-" if value is None else f"{value:.2f}"
+
+    rows = [["Parameter", "Min", "Mean", "Max"]]
+    for parameter, stats in report.aggregates.per_parameter.items():
+        rows.append([
+            labels.get(parameter, parameter.upper()),
+            fmt(stats.minimum),
+            fmt(stats.mean),
+            fmt(stats.maximum),
+        ])
+
+    table = Table(rows, colWidths=[60 * mm, 40 * mm, 40 * mm, 40 * mm])
+    table.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), PANEL_BG),
+                ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor("#111827")),
+                ("TEXTCOLOR", (0, 0), (-1, -1), TEXT),
+                ("TEXTCOLOR", (0, 0), (-1, 0), ACCENT),
+                ("BOX", (0, 0), (-1, -1), 0.5, GRID),
+                ("INNERGRID", (0, 0), (-1, -1), 0.25, GRID),
+                ("FONTSIZE", (0, 0), (-1, -1), 9),
+                ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+                ("TOPPADDING", (0, 0), (-1, -1), 6),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+            ]
+        )
+    )
+
+    return [
+        Paragraph("Parameter summary", styles["h2"]),
+        table,
+        Spacer(1, 8 * mm),
     ]
 
 
@@ -253,6 +302,7 @@ def render_pdf(report: ComplianceReport, output_path: Path) -> Path:
     story.extend(_header_block(report, styles))
     story.extend(_executive_summary_block(report, styles))
     story.extend(_risk_block(report, styles))
+    story.extend(_parameter_summary_block(report, styles))
     story.extend(_chart_block(report, styles))
 
     doc.build(story, onFirstPage=_draw_page_background, onLaterPages=_draw_page_background)
