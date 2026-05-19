@@ -9,7 +9,7 @@ from Backend.simulator.calibration import get_consent_limits
 CONSENT_LIMITS = get_consent_limits()
 
 WARNING_THRESHOLD = 0.85
-MIN_WARNING_FACTOR = 1.15
+MIN_WARNING_FACTOR = 1.13
 
 READING_ALIASES = {
     "ph": ("ph",),

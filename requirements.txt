@@ -1,7 +1,8 @@
 fastapi>=0.111.0
 joblib>=1.4
+matplotlib>=3.8
 numpy>=1.26
+pandas>=2.2
 scikit-learn>=1.4
-fastapi[standard]
-sqlalchemy
+sqlalchemy>=2.0
 uvicorn[standard]>=0.23.0

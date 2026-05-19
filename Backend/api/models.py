@@ -124,7 +124,7 @@ class Analysis(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "anomaly_score >= 0 AND anomaly_score <= 1",
+            "anomaly_score >= 0 AND anomaly_score <= 100",
             name="ck_analyses_anomaly_score_range",
         ),
         CheckConstraint(

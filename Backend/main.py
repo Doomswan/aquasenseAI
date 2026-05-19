@@ -6,7 +6,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from Backend.api.routes import router
 
 
-app = FastAPI(title="AquaSense AI Backend", version="1.0.0")
+app = FastAPI(
+    title="AquaSense AI Backend",
+    description="Wastewater compliance monitoring, simulation, and ML analysis API.",
+    version="1.0.0",
+)
 
 app.add_middleware(
     CORSMiddleware,

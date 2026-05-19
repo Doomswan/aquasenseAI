@@ -8,8 +8,10 @@ import numpy as np
 
 try:
     from .calibration import get_baselines, get_consent_limits, get_correlations
+    from .scenarios import AnomalyManager
 except ImportError:
     from calibration import get_baselines, get_consent_limits, get_correlations
+    from scenarios import AnomalyManager
 
 
 PARAMETERS = ("ph", "cod", "bod", "tss", "temperature", "toxicity")
@@ -23,14 +25,22 @@ class WastewaterSimulator:
         self,
         facility_id: str = "FACILITY_001",
         seed: int | None = None,
-        anomaly_manager=None,
+        sample_interval_seconds: int = 600,
+        enable_anomalies: bool = True,
+        anomaly_probability: float = 0.015,
+        anomaly_manager: AnomalyManager | None = None,
     ):
         self.facility_id = facility_id
+        self.sample_interval_seconds = sample_interval_seconds
         self.baselines = get_baselines()
         self.correlations = get_correlations()
         self.consent_limits = get_consent_limits()
         self.rng = np.random.default_rng(seed)
-        self.anomaly_manager = anomaly_manager
+        self.anomaly_manager = anomaly_manager or AnomalyManager(
+            auto_inject=enable_anomalies,
+            inject_probability=anomaly_probability,
+            seed=seed,
+        )
         self.t = 0
         self.start_time = datetime.now(timezone.utc).replace(microsecond=0)
 
@@ -43,8 +53,8 @@ class WastewaterSimulator:
             self.state[param] = self._clamp(param, initial_value)
 
     def generate(self) -> dict:
-        """Generate one 3-second wastewater sensor reading."""
-        timestamp = self.start_time + timedelta(seconds=self.t * 3)
+        """Generate one wastewater sensor reading."""
+        timestamp = self.start_time + timedelta(seconds=self.t * self.sample_interval_seconds)
         hour = timestamp.hour + timestamp.minute / 60 + timestamp.second / 3600
         diurnal_factor = 1.0 + 0.3 * np.sin(np.pi * (hour - 6) / 12)
 
@@ -65,8 +75,7 @@ class WastewaterSimulator:
 
         self._apply_relationships(readings)
 
-        if self.anomaly_manager:
-            readings = self.anomaly_manager.apply(readings)
+        readings = self.anomaly_manager.apply(readings)
 
         formatted = {}
         for param, value in readings.items():
@@ -80,7 +89,12 @@ class WastewaterSimulator:
             "timestamp": timestamp.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
             "facility_id": self.facility_id,
             "readings": formatted,
+            "scenario": self.anomaly_manager.status,
         }
+
+    def trigger_anomaly(self, scenario_type: str) -> None:
+        """Manually trigger an anomaly scenario for scripted demos."""
+        self.anomaly_manager.trigger(scenario_type)
 
     def _apply_relationships(self, readings: dict) -> None:
         cod = readings["cod"]
