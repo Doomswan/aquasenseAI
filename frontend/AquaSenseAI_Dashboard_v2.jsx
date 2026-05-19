@@ -375,6 +375,8 @@ export default function AquaSenseDashboard() {
   const [connectionMode, setConnectionMode] = useState("connecting");
   const [scenarioStatus, setScenarioStatus] = useState({ is_active: false });
   const [activePage, setActivePage] = useState("dashboard");
+  const [reportState, setReportState] = useState({ status: "idle", id: null, error: null });
+  const reportPollRef = useRef(null);
 
   const simulatorRef = useRef(null);
   const wsRef = useRef(null);
@@ -604,6 +606,53 @@ export default function AquaSenseDashboard() {
     }
   };
 
+  // Polls the report status endpoint until the report leaves PENDING, then surfaces the result to the UI.
+  const pollReport = useCallback((id) => {
+    if (reportPollRef.current) clearInterval(reportPollRef.current);
+    reportPollRef.current = setInterval(async () => {
+      try {
+        const res = await fetch(`${API_URL}/reports/${id}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.status === "COMPLETED") {
+          clearInterval(reportPollRef.current);
+          reportPollRef.current = null;
+          setReportState({ status: "completed", id: data.id, error: null });
+          addAlert("INFO", `Report #${data.id} ready for download.`);
+        } else if (data.status === "FAILED") {
+          clearInterval(reportPollRef.current);
+          reportPollRef.current = null;
+          setReportState({ status: "failed", id: data.id, error: data.error_message || "Unknown error" });
+          addAlert("WARNING", `Report #${data.id} failed to generate.`);
+        }
+      } catch (e) {
+        console.error("Report poll failed:", e);
+      }
+    }, 2000);
+  }, [API_URL, addAlert]);
+
+  const triggerReport = async () => {
+    /* POST /reports/generate, then poll the status endpoint until COMPLETED or FAILED. */
+    try {
+      setReportState({ status: "generating", id: null, error: null });
+      const res = await fetch(`${API_URL}/reports/generate`, { method: "POST" });
+      if (!res.ok) {
+        setReportState({ status: "failed", id: null, error: `HTTP ${res.status}` });
+        addAlert("WARNING", `Report request failed (HTTP ${res.status}).`);
+        return;
+      }
+      const data = await res.json();
+      setReportState({ status: "generating", id: data.id, error: null });
+      pollReport(data.id);
+    } catch (e) {
+      console.error("Report trigger failed:", e);
+      setReportState({ status: "failed", id: null, error: "Backend unreachable" });
+      addAlert("WARNING", "Report trigger failed: backend unreachable.");
+    }
+  };
+
+  useEffect(() => () => { if (reportPollRef.current) clearInterval(reportPollRef.current); }, []);
+
   const activeAlerts = alerts.filter((a) => a.type === "VIOLATION" || a.type === "PREDICTION").length;
   const predictionsList = Object.values(predictions);
 
@@ -726,12 +775,39 @@ export default function AquaSenseDashboard() {
               <div style={{ fontSize: 14, fontWeight: 700, color: C.text, marginBottom: 4 }}>Compliance Report</div>
               <div style={{ fontSize: 11, color: C.textMuted }}>Generate Section 82 discharge compliance report</div>
             </div>
-            <button onClick={() => window.open(`${API_URL}/reports/summary`, "_blank")} style={{
-              background: `linear-gradient(135deg, ${C.cyan}, #0891B2)`, color: "#fff", border: "none", borderRadius: 8, padding: "10px 22px",
-              fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", boxShadow: `0 0 20px ${C.cyanGlow}`,
-            }}>
-              ◫ Generate Report
-            </button>
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              {reportState.status === "generating" && (
+                <span style={{ fontSize: 11, fontWeight: 700, color: C.amber, padding: "6px 10px", borderRadius: 6, background: "rgba(245,158,11,0.12)", border: `1px solid ${C.amber}` }}>
+                  ◐ Generating…
+                </span>
+              )}
+              {reportState.status === "completed" && reportState.id != null && (
+                <a href={`${API_URL}/reports/download/${reportState.id}`} target="_blank" rel="noreferrer" style={{
+                  fontSize: 11, fontWeight: 700, color: C.green, padding: "6px 10px", borderRadius: 6,
+                  background: "rgba(16,185,129,0.12)", border: `1px solid ${C.green}`, textDecoration: "none",
+                }}>
+                  ✓ Download #{reportState.id}
+                </a>
+              )}
+              {reportState.status === "failed" && (
+                <span title={reportState.error || ""} style={{ fontSize: 11, fontWeight: 700, color: C.red, padding: "6px 10px", borderRadius: 6, background: "rgba(239,68,68,0.12)", border: `1px solid ${C.red}` }}>
+                  ✕ Failed
+                </span>
+              )}
+              <button
+                onClick={triggerReport}
+                disabled={reportState.status === "generating"}
+                style={{
+                  background: `linear-gradient(135deg, ${C.cyan}, #0891B2)`, color: "#fff", border: "none", borderRadius: 8, padding: "10px 22px",
+                  fontSize: 12, fontWeight: 700,
+                  cursor: reportState.status === "generating" ? "not-allowed" : "pointer",
+                  opacity: reportState.status === "generating" ? 0.6 : 1,
+                  fontFamily: "inherit", boxShadow: `0 0 20px ${C.cyanGlow}`,
+                }}
+              >
+                ◫ Generate Report
+              </button>
+            </div>
           </div>
         </div>
       </div>
