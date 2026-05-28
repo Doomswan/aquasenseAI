@@ -2,6 +2,9 @@
 
 Real-time industrial wastewater compliance monitoring, breach prediction, and PDF reporting prototype.
 
+<img width="1863" height="942" alt="original" src="https://github.com/user-attachments/assets/d21795c1-65b3-46fb-b3a3-4a43f7a52be5" />
+
+
 ## Current Status
 
 This repo is a working demo build. It can:
